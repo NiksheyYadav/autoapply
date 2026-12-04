@@ -3,10 +3,12 @@
 import { GlowText, KineticText, fadeUp, staggerContainer } from '@atlas/ui';
 import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
+import { landingCtas } from '@/lib/early-access-mode';
 import { AgentOrbit } from './AgentOrbit';
 import { TransitionLink } from '../transition/TransitionLink';
 
 export function Hero() {
+  const cta = landingCtas();
   return (
     <section className="relative overflow-hidden px-6 pt-24 pb-16 md:pt-32">
       <div className="mx-auto grid max-w-6xl items-center gap-16 lg:grid-cols-2">
@@ -31,11 +33,11 @@ export function Hero() {
           </motion.p>
 
           <motion.div variants={fadeUp} className="mt-10 flex items-center gap-6">
-            <TransitionLink href="/register" size="lg">
-              Start your search
+            <TransitionLink href={cta.href} size="lg">
+              {cta.hero}
               <ArrowRight className="h-4 w-4" />
             </TransitionLink>
-            <span className="text-sm text-[var(--color-ink-faint)]">No credit card required</span>
+            <span className="text-sm text-[var(--color-ink-faint)]">{cta.heroNote}</span>
           </motion.div>
         </motion.div>
 
