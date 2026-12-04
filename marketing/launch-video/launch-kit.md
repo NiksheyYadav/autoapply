@@ -1,13 +1,15 @@
 # Atlas beta: launch kit
 
-Copy for the video's three destinations, plus a one-week hype plan. Replace `{{EARLY_ACCESS_URL}}` with the live early-access link, and the `[bracketed]` lines with your own words. Everything here stays inside what the beta actually does (see the claims policy in `README.md`).
+Copy for the video's four destinations (LinkedIn, YouTube, YouTube Shorts, Product Hunt), plus a one-week hype plan. Replace `{{EARLY_ACCESS_URL}}` with the live early-access link, and the `[bracketed]` lines with your own words. Everything here stays inside what the beta actually does (see the claims policy in `README.md`).
 
 ## Before you post (owner checklist)
 
 1. The early-access link is live and works end to end (form, confirmation, position).
 2. A Terms page exists and `/privacy` mentions the waitlist data (`docs/16_launch_checklist.md`, section 5 says registration should not go live without Terms). That is a legal call for you or counsel.
 3. You can actually deliver what the copy promises: if it says "I'm letting people in gradually", send invites gradually.
-4. Upload the MP4 natively to each platform (LinkedIn and YouTube both favour native video over links).
+4. Upload the MP4 natively to each platform (LinkedIn and YouTube both favour native video over links). Use the 16:9 file for LinkedIn, YouTube and Product Hunt, and the 9:16 file for Shorts only.
+5. The video ends on "Link below". On LinkedIn and YouTube that is true (post text, first comment, description). For Shorts, check what YouTube currently lets people click: links in Shorts descriptions and comments have been restricted, so the reliable routes are the channel profile link and a "related video" link to the long-form upload. If the link will not be clickable on Shorts, change the line (`#s8link` in `index.html`) before you render the vertical cut.
+6. Listen to the sound once. It was checked by measurement, not by ear (see `README.md`).
 
 ## LinkedIn (founder post)
 
@@ -61,13 +63,33 @@ Post the link in the first comment as well if you want to keep the post itself l
 
 **Pinned comment:** `What would make this useful to you in your job search? I read every reply.`
 
+## YouTube Shorts (9:16 cut)
+
+Under 60 seconds, so it counts as a Short. The first three seconds are the problem ("200 tabs open"), which is the hook; sound starts quiet and drops at 5 seconds, so say it with sound on in the caption.
+
+**Title (under 100 characters):** `Your whole job search on one route (Atlas beta) #Shorts`
+
+**Description:**
+
+> Atlas is a beta that puts your job search on one route: resume, scored matches with reasons, applications you make on the employer's own page, and drafts you edit and send yourself. No bots filling in forms. No emails sent in your name.
+>
+> Request early access: {{EARLY_ACCESS_URL}}
+>
+> All people, companies and numbers shown are sample data.
+>
+> #Shorts #jobsearch #careers #students
+
+**Pinned comment:** `Which part of job hunting is the worst for you: tracking, tailoring, or reaching out?`
+
+The full 16:9 video is the one to link from the Short ("related video") so people who want more land on the version with chapters.
+
 ## Product Hunt
 
 - **Name:** Atlas
 - **Tagline (60 characters max):** `Your job search, on one route`
 - **Description (260 characters max):** `Atlas reads your resume, scores every job with a reason (matching skills and gaps), tracks each application you make on the employer's own page, and drafts outreach you can edit and send yourself. Beta, early access.`
 - **Topics:** Productivity, Careers, Education
-- **Gallery:** the MP4 (or the YouTube link) first, then stills from scenes 3 to 6 (`node render.cjs --stills 14.8,23,32.5,39.8`).
+- **Gallery:** the 16:9 MP4 (or the YouTube link) first, then stills from scenes 3 to 6 (`node render.cjs --stills 14.8,23,32.5,39.8`).
 - **Maker's first comment:**
 
 > Hi Product Hunt, I'm [name]. [Why you built Atlas, in your words.]
@@ -99,6 +121,6 @@ Product Hunt discourages asking for upvotes, so ask for feedback instead. Launch
 
 - That Atlas applies for people, or "auto-applies".
 - That Atlas sends emails or messages.
-- "AI-powered", "AI-written" or "AI resume" anything (there is no LLM in the beta).
+- "AI-powered", "AI-written" or "AI resume" anything (there is no LLM in the beta). The music is AI-generated; if a platform asks, say so, and do not let that blur into a claim about the product.
 - User counts, job counts, success rates or testimonials unless they're real and you can show where they came from.
 - "Invite-only" or "limited spots" unless sign-up is actually gated and the limit is real.

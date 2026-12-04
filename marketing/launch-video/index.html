@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <title>Atlas beta launch video</title>
-<meta name="viewport" content="width=1920, height=1080" />
+<meta name="viewport" content="width=device-width" />
+<script>if (/[?&]v=1\b/.test(location.search)) document.documentElement.classList.add('v');</script>
 <style>
   @font-face { font-family: 'DM Serif Display'; src: url(fonts/dm-serif-display-latin-400-normal.woff2); font-style: normal; font-weight: 400; }
   @font-face { font-family: 'DM Serif Display'; src: url(fonts/dm-serif-display-latin-400-italic.woff2); font-style: italic; font-weight: 400; }
@@ -15,6 +16,7 @@
 
   /* Same tokens as packages/ui "Obsidian". */
   :root {
+    --W: 1920px; --H: 1080px;
     --canvas: #000; --raised: #0a0a0c; --surface: #111114;
     --ink: #e4e4e7; --soft: #a1a1aa; --faint: #71717a;
     --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.18);
@@ -22,10 +24,11 @@
     --green: #34d399; --green-soft: rgba(52,211,153,.12);
     --orange: #fb923c; --orange-soft: rgba(251,146,60,.12);
   }
+  :root.v { --W: 1080px; --H: 1920px; } /* 9:16 (YouTube Shorts): index.html?v=1 */
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 1920px; height: 1080px; background: #000; overflow: hidden; }
+  html, body { width: var(--W); height: var(--H); background: #000; overflow: hidden; }
   body { font-family: 'Inter', system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
-  .stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  .stage { position: relative; width: var(--W); height: var(--H); overflow: hidden; background: #000; }
   .serif { font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; }
   .mono { font-family: 'Fragment Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
   .glow { background: linear-gradient(100deg, #e5a00d 0%, #fde68a 45%, #e5a00d 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 26px rgba(229,160,13,.32)); }
@@ -167,6 +170,45 @@
   #s8 .queue { margin-top: 58px; display: flex; gap: 16px; align-items: center; }
   #s8 .queue i { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.14); display: block; }
   #s8 .queue i.me { width: 30px; height: 30px; background: var(--gold); box-shadow: 0 0 30px rgba(229,160,13,.8); }
+
+  /* ---------- vertical 9:16 (YouTube Shorts) ----------
+     Shorts puts its own UI over the bottom ~20% and the right ~12% of the frame, so the story stays
+     above y=1560 and left of x=960 (the route HUD sits at the bottom edge of that safe area). */
+  .v .o1 { left: -300px; top: -200px; }
+  .v .o2 { right: -420px; top: 640px; }
+  .v .o3 { left: 120px; bottom: -220px; width: 800px; height: 800px; }
+  .v .hud-top { left: 56px; top: 118px; }
+  .v .sample { right: auto; left: 56px; top: 196px; font-size: 16px; }
+  .v .route { left: 120px; right: 170px; bottom: 330px; }
+  .v .route .lbl { font-size: 19px; }
+  .v .s1-copy .line { font-size: 104px; }
+  .v .s1-copy .l3 { font-size: 92px; margin-top: 18px; max-width: 900px; }
+  .v #s2 .wrap { padding-bottom: 260px; }
+  .v #s2 .mark { width: 130px; height: 130px; }
+  .v #s2 .title { font-size: 150px; }
+  .v #s2 .tag { font-size: 40px; text-align: center; max-width: 820px; }
+  .v .feat { flex-direction: column; align-items: flex-start; justify-content: center; padding: 250px 0 440px 44px; gap: 50px; }
+  .v .feat .copy { width: 960px; }
+  .v .feat .vis { transform: scale(1.07); transform-origin: left top; margin-bottom: 49px; } /* timeline.js divides measured rects by this */
+  .v .job .role { font-size: 31px; } .v .job .co { font-size: 22px; } .v .pill { font-size: 20px; }
+  .v .skill { font-size: 24px; } .v .parsed .cap, .v .tl .cap, .v .draft .cap { font-size: 17px; }
+  .v .apply .hd .r { font-size: 31px; } .v .check .row { font-size: 23px; } .v .tl .st { font-size: 24px; }
+  .v .draft .body { font-size: 29px; } .v .btn { font-size: 23px; } .v .contact .nm { font-size: 32px; } .v .contact .rl { font-size: 23px; }
+  .v .step { margin-bottom: 18px; }
+  .v .h { font-size: 104px; }
+  .v .sub { margin-top: 22px; font-size: 32px; }
+  .v #s7 .wrap { padding: 0 110px 140px 70px; gap: 40px; }
+  .v #s7 .rule { font-size: 80px; gap: 24px; align-items: flex-start; line-height: 1.08; }
+  .v #s7 .rule .tick { width: 56px; height: 56px; margin-top: 10px; }
+  .v #s7 .rule span:last-child { max-width: 740px; }
+  .v #s8 .wrap { padding-bottom: 300px; }
+  .v #s8 .brandrow svg { width: 70px; height: 70px; }
+  .v #s8 .brandrow .w { font-size: 62px; }
+  .v #s8 .big { font-size: 138px; margin-top: 44px; }
+  .v #s8 .sub2 { font-size: 34px; max-width: 760px; margin-top: 24px; }
+  .v #s8 .pillcta { font-size: 34px; padding: 24px 44px; margin-top: 46px; }
+  .v #s8 .link { font-size: 20px; }
+  .v #s8 .queue { margin-top: 46px; gap: 14px; }
 </style>
 </head>
 <body>
@@ -319,7 +361,7 @@
       <div class="big serif" id="s8big"><em class="glow">Get in line.</em></div>
       <div class="sub2" id="s8sub">Be one of the first to plot your route.</div>
       <div class="pillcta" id="s8cta">Request early access <span>→</span></div>
-      <div class="link mono" id="s8link">Link in the post ↓</div>
+      <div class="link mono" id="s8link">Link below ↓</div>
       <div class="queue" id="queue"></div>
     </div>
   </section>

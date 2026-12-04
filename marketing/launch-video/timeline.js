@@ -9,8 +9,10 @@
  * sends nothing, no AI-written-content claims, sample data labelled as such, no invented numbers.
  */
 (() => {
-  const FPS = 30;
+  const FPS = 60;
   const DURATION = 52.4;
+  const VERT = document.documentElement.classList.contains('v'); // 9:16 layout (index.html?v=1)
+  const SW = VERT ? 1080 : 1920; const SH = VERT ? 1920 : 1080;   // stage size
   const $ = (id) => document.getElementById(id);
   const anims = [];
   const hooks = [];
@@ -73,7 +75,7 @@
     const tabWraps = [];
     titles.forEach((title, i) => {
       const w = document.createElement('div');
-      const x = 40 + r() * 1500; const y = 40 + r() * 940;
+      const x = 40 + r() * (SW - 420); const y = 40 + r() * (SH - 140);
       w.style.cssText = `position:absolute;left:${x}px;top:${y}px;`;
       const tab = document.createElement('div');
       tab.className = 'tab'; tab.innerHTML = `<i></i>${title}`;
@@ -185,13 +187,14 @@
     anims.forEach((a) => { a.currentTime = 31000; });
     const vis = $('apply').parentElement.getBoundingClientRect();
     const b = $('applyBtn').getBoundingClientRect();
-    const tx = b.left - vis.left + b.width * 0.62; const ty = b.top - vis.top + b.height * 0.55;
+    const Z = VERT ? 1.07 : 1; // the vertical layout scales .vis with CSS, and measured rects are in screen pixels
+    const tx = (b.left - vis.left + b.width * 0.62) / Z; const ty = (b.top - vis.top + b.height * 0.55) / Z;
     const cur = $('cursor');
     anim(cur, 29.0, 0.4, [{ opacity: 0 }, { opacity: 1 }], 'out');
     anim(cur, 29.0, 1.5, [{ transform: `translate(${tx + 190}px,${ty + 210}px)` }, { transform: `translate(${tx}px,${ty}px)` }], 'io');
     anim($('cursorSvg'), 30.55, 0.22, [{ transform: 'scale(1)' }, { transform: 'scale(.82)' }, { transform: 'scale(1)' }], 'io', 'forwards');
     anim($('applyBtn'), 30.6, 0.3, [{ transform: 'scale(1)' }, { transform: 'scale(.965)' }, { transform: 'scale(1)' }], 'io', 'forwards');
-    const rip = $('rip'); rip.style.left = `${b.width * 0.62 - 13}px`; rip.style.top = `${b.height * 0.55 - 13}px`;
+    const rip = $('rip'); rip.style.left = `${(b.width / Z) * 0.62 - 13}px`; rip.style.top = `${(b.height / Z) * 0.55 - 13}px`;
     anim(rip, 30.6, 0.7, [{ opacity: 0.8, transform: 'scale(.5)' }, { opacity: 0, transform: 'scale(5)' }], 'out');
     FADE(cur, 31.6, 0.5, 1, 0);
     // status timeline lights up, step by step
