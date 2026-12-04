@@ -3,9 +3,11 @@
 import { fadeUp, viewportOnce } from '@atlas/ui';
 import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
+import { landingCtas } from '@/lib/early-access-mode';
 import { TransitionLink } from '../transition/TransitionLink';
 
 export function CtaSection() {
+  const cta = landingCtas();
   return (
     <section className="px-6 py-24">
       <motion.div
@@ -22,8 +24,8 @@ export function CtaSection() {
         <p className="mx-auto mt-4 max-w-md text-[var(--color-ink-soft)]">
           Upload a resume, get a plotted route through your search in under a minute.
         </p>
-        <TransitionLink href="/register" size="lg" className="mt-8">
-          Create your free account
+        <TransitionLink href={cta.href} size="lg" className="mt-8">
+          {cta.section}
           <ArrowRight className="h-4 w-4" />
         </TransitionLink>
       </motion.div>

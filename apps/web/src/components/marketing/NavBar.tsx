@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import * as React from 'react';
+import { landingCtas } from '@/lib/early-access-mode';
 import { TransitionLink } from '../transition/TransitionLink';
 
 const LINKS = [
@@ -14,6 +15,7 @@ const LINKS = [
 
 export function NavBar() {
   const [open, setOpen] = React.useState(false);
+  const cta = landingCtas();
 
   return (
     <motion.header
@@ -40,8 +42,8 @@ export function NavBar() {
           >
             Sign in
           </Link>
-          <TransitionLink href="/register" size="sm">
-            Get started
+          <TransitionLink href={cta.href} size="sm">
+            {cta.nav}
           </TransitionLink>
           <button
             type="button"

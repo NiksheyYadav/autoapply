@@ -18,6 +18,7 @@ import {
 } from '@atlas/observability';
 import type { AuthServiceEnv } from './env.js';
 import { deleteAccountRoute } from './http/routes/delete-account.js';
+import { earlyAccessRoutes } from './http/routes/early-access.js';
 import { exportAccountRoute } from './http/routes/export-account.js';
 import { healthRoute } from './http/routes/health.js';
 import { meRoute } from './http/routes/me.js';
@@ -130,12 +131,22 @@ export function buildApp(deps: AppDeps): FastifyInstance {
           max: deps.env.PRIVACY_DELETE_RATE_LIMIT_MAX,
           timeWindow: deps.env.PRIVACY_RATE_LIMIT_WINDOW,
         },
+        // The public early-access routes: anyone can call them, so each address gets a small budget.
+        'POST /v1/auth/early-access': {
+          max: deps.env.EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX,
+          timeWindow: deps.env.EARLY_ACCESS_RATE_LIMIT_WINDOW,
+        },
+        'GET /v1/auth/early-access/:code': {
+          max: deps.env.EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX,
+          timeWindow: deps.env.EARLY_ACCESS_RATE_LIMIT_WINDOW,
+        },
       },
     },
     (api) => {
       meRoute(api, deps);
       exportAccountRoute(api, deps);
       deleteAccountRoute(api, deps);
+      earlyAccessRoutes(api, deps);
     },
   );
 

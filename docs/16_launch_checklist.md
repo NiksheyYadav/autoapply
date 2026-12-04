@@ -13,6 +13,7 @@ Target: **2026-11-17**, individuals plus one university pilot.
 | **Assisted apply is the launch model (confirmed by the owner, 2026-10-29).** Greenhouse's application endpoint needs the *employer's* Job Board API key, and Lever's apply API needs a key that a Super Admin of the *employer's* account generates. A candidate-side platform has neither, and driving employers' public forms with a browser bot breaks their terms and trips CAPTCHAs. | `POST /v1/applications` accepts `mode: "manual"` only; `mode: "auto"` answers 400 unless `APPLICATIONS_AUTO_MODE_ENABLED=true` (leave it unset). The UI opens the employer's page and lets the user mark the application as submitted. Automatic submission stays switched off: it needs (a) an ATS API key supplied by the employer or a partner, held in the connectors service with per-tenant token isolation, and (b) a submission worker that consumes `queued` applications. Neither exists, so enabling the flag today would only park applications in `queued`. |
 | **No fake email sending.** There is no email provider, so Atlas must not say a message was sent. | Outreach is drafts only (copy, open in the user's mail app, "I sent this"). `OUTREACH_DELIVERY_ENABLED` stays unset. Real delivery needs a provider, a sending domain (SPF/DKIM/DMARC), unsubscribe and consent rules: a separate decision. |
 | **Job catalog comes from public employer job boards.** The jobs service reads the public Greenhouse, Lever and Ashby board endpoints that employers publish for embedding, on a schedule. | The catalog is only as good as the boards you add (section 4). Candidates are always sent to the employer's own page to apply. |
+| **The early-access list is a waitlist, not a gate** (section 8). It records addresses and shows a place in line; `/register` stays open. Real invite-only sign-up exists only if you also apply `invite-gate.sql` and switch on a Supabase hook. | Until you do, no page may say "invite-only". The list sends no email: you invite people from your own mailbox and mark them invited when you do. |
 | **Organizations are created by operators**, never from signup metadata (that was a privilege-escalation hole). | A university pilot org is created with SQL by you (section 4). Platform-wide actions (job ingestion, contacts, cross-tenant metrics) require your user id in `PLATFORM_ADMIN_USER_IDS`. |
 
 ## 1. Supabase
@@ -97,6 +98,8 @@ Environment variables (set per project; never commit values):
 | `STORAGE_DRIVER=supabase`, `SUPABASE_SECRET_KEY`, `SUPABASE_STORAGE_BUCKET` | profile **and auth** (account deletion removes the user's resume files) | without these, uploads fall back to ephemeral temp storage and the service logs a warning; deleting an account would then leave its files behind |
 | `APPLICATIONS_AUTO_MODE_ENABLED` | applications | leave **unset** |
 | `OUTREACH_DELIVERY_ENABLED` | outreach | leave **unset** |
+| `NEXT_PUBLIC_EARLY_ACCESS_MODE` | web | optional; `waitlist` points the landing buttons at `/early-access`, anything else (or unset) leaves the landing page as it was. Read at **build** time, so changing it needs a redeploy of the web project (section 8) |
+| `EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX`, `EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX`, `EARLY_ACCESS_RATE_LIMIT_WINDOW` | auth, optional | per-address limits on the two public waitlist routes (defaults 30 and 120 per hour). Raise them if a campus or office shares one address |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL` | web, admin | publishable key only. The admin (university staff) console needs the same three plus `NEXT_PUBLIC_API_BASE_URL`, and its origin must be in `CORS_ORIGINS` |
 | `NEXT_PUBLIC_API_BASE_URL` (single project) **or** `NEXT_PUBLIC_<SERVICE>_SERVICE_URL` (per service) | web, admin | |
 
@@ -168,6 +171,7 @@ without repository activity.
 - Account data: users can download everything held about them and delete their account
   (`/dashboard/settings`). Make sure the privacy policy says so, and confirm backup and log
   retention against what it promises.
+- Early-access list: it stores an email address, one answer (what the person is), the code of whoever referred them, the time they ticked the consent box and their status. `/privacy` does not mention it yet; add it, and say how long you keep it and that people can ask you to delete their entry, **before** you switch on waitlist mode (section 8). Atlas does not edit legal text for you.
 - Outreach: if email delivery is ever added, consent, unsubscribe and anti-spam rules apply.
 - Job data: ingestion uses the public board endpoints employers publish for embedding.
   Keep the attribution/apply-link behaviour (candidates are always sent to the employer's
@@ -228,3 +232,85 @@ Then walk the product once by hand:
   heuristics; copy must not promise AI-written content.
 - **Support and incident response**: no error-tracking vendor is configured; failures are in
   Vercel function logs only.
+
+## 8. Early-access waitlist (optional; nothing here is live until you do it)
+
+**What exists in the code.** A public page `/early-access` (an email, one answer, a consent box), two public routes on the auth
+service (`POST /v1/auth/early-access`, `GET /v1/auth/early-access/{code}`; see `docs/04_api_design.md`), and the table
+`early_access_signups`. A person who joins sees "You are #N of M" and a link that moves them up one day in line per friend who joins with it,
+at most 10 days. The page says plainly that no email has been sent.
+
+**What is not applied anywhere.** Migration `0005_add_early_access_signups`, the `rls.sql` re-run, the web flag and the optional invite gate are
+all unapplied. Merging the pull request deploys the code only: the landing page does not change, nothing links to the new page, and the new routes
+cannot work until the table exists (step 1).
+
+### Go live, in this order
+
+1. `DATABASE_URL=<production url> pnpm db:migrate`. Migration 0005 only adds the table and its indexes; it changes nothing that exists.
+2. **Re-run `packages/db/supabase/rls.sql`** in the SQL editor. Without it the new table is readable with the public key. Check:
+   ```sql
+   select relrowsecurity from pg_class where oid = 'public.early_access_signups'::regclass;              -- true
+   select has_table_privilege('anon', 'public.early_access_signups', 'select');                          -- false
+   select has_table_privilege('authenticated', 'public.early_access_signups', 'select');                -- false
+   ```
+3. Deploy the backend (it carries the routes) and check, using your API origin:
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/v1/auth/early-access" -H 'content-type: application/json' -d '{}'   # 400
+   curl -s -o /dev/null -w '%{http_code}\n' "$API/v1/auth/early-access/AAAAAAAA"                                              # 404
+   ```
+   The first only proves the route exists (it rejects the empty body before touching the database). A `500` on the second means step 1 did not run
+   against that database.
+4. Update `/privacy` (section 5), then set `NEXT_PUBLIC_EARLY_ACCESS_MODE=waitlist` on the **web** project and redeploy it. To go back,
+   remove the variable and redeploy. `/register` and `/login` work in both modes, so existing users and anyone with the link can still sign up.
+5. Join the list yourself through the page, with a throwaway address, and check the position and that reloading the page shows the same place. (There is no share link while referral credit is off.)
+
+### Inviting people (there is no email provider)
+
+Atlas sends nothing. You write to the people you invite from your own mailbox, and you mark them invited **at the moment you send**: the
+page tells an invited person to watch their inbox, so marking someone invited without writing to them makes it untrue.
+
+The line in the order the page shows it, next 50. At launch the line is strictly by sign-up time (`REFERRAL_CREDIT_ENABLED` in
+`packages/types/src/early-access.ts` is `false`, so referrals earn no days), which keeps this query simple:
+```sql
+with line as (
+  select s.signup_id, s.email, s.interest, s.created_at
+    from public.early_access_signups s
+   where s.status = 'waiting'
+   order by s.created_at, s.signup_id
+   limit 50
+)
+select * from line;            -- look first; then to invite exactly these:
+-- update public.early_access_signups e set status = 'invited', invited_at = now()
+--   from line where e.signup_id = line.signup_id returning e.email;
+```
+(To run the `update`, put it after the `with` list in place of the final `select`.) Addresses are not verified, so anyone can add an address someone else owns; look at `interest` and the address before you write to it.
+If you later turn referral credit on, the order query must include it again (see `findStanding` in `services/auth/src/repo/early-access.ts`).
+When the person creates an account, their row turns `joined` and they leave the line, if you applied `invite-gate.sql`
+(below); otherwise mark them yourself.
+
+### Optional: make it really invite-only
+
+Only if you decide that people who were not invited must not be able to create an account.
+1. Apply `packages/db/supabase/invite-gate.sql` in the SQL editor (safe to re-run). On its own it changes nothing about sign-up: it adds the
+   trigger that marks people `joined` and defines the hook function.
+2. Make sure everyone who must still be able to register is on the list with status `invited` or `joined`: you, other staff and any
+   university pilot students. Ask them to join at `/early-access` first. Existing accounts are unaffected; the hook only runs for new ones.
+3. Dashboard -> Authentication -> Hooks -> **Before User Created** -> Postgres function -> `public.early_access_before_user_created`.
+   This applies to every way of creating an account (email, Google, Microsoft, GitHub).
+4. Check with an address that is not on the list: sign-up must fail with the message "Atlas is in early access, and new accounts need an
+   invitation." An `invited` address must sign up normally. To turn the gate off, clear the hook in the same screen.
+
+The rejection text says "we will email you when a spot opens": that is a promise **you** keep by hand. Edit the message in the SQL file if you
+would rather not make it. After step 3, and only then, the product is invite-only.
+
+### The data, and what it asks of you
+
+- One row per address: `email`, `interest`, `referral_code`, `referred_by_code`, `status`, `consented_at`, `created_at`, `invited_at`.
+  No IP address, browser details or tracking is stored; request bodies are not logged.
+- No self-service delete: the share link is public, so a delete link on the same page could not tell the owner of an address from someone
+  holding their link. Delete on request, after checking who is asking:
+  `delete from public.early_access_signups where email = lower('person@example.com');`
+  People they referred keep their place (their `referred_by_code` becomes empty); the referrer's count drops by the deleted person.
+- Decide how long you keep the list after launch, tell people in `/privacy`, and delete what you no longer need.
+- The two routes are limited per address, in memory per function instance (section 7). A shared campus or office address can hit the sign-up
+  limit of 30 per hour; raise `EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX` if you launch to one.
