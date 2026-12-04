@@ -274,24 +274,30 @@ serves something at Vercel: that replaces whatever it serves today. Check what t
    not touch mail records, so sending from the same domain keeps working.
 2. On the **web** project set `NEXT_PUBLIC_SITE_URL=https://atlas.example.com` (canonical URLs, sitemap, robots and share previews read it at
    build time), and redeploy web.
-3. The sign-up form calls the API from the browser. When the API is on another origin, add the new site origin to `CORS_ORIGINS` on the **auth**
-   service (comma-separated, no trailing slash) and redeploy it. Without this the page loads but joining fails; the browser console says CORS.
+3. The sign-up form calls the API from the browser. If you have restricted `CORS_ORIGINS` on the backend project (the one that answers
+   `/v1/auth/*`, see "Which project" below), add the new site origin to it (comma-separated, no trailing slash) and redeploy it; otherwise the page
+   loads but joining fails and the browser console says CORS. (When this was written the production API allowed any origin, so nothing is needed
+   until you restrict it, which is worth doing.)
 4. Open the new address, join with a throwaway address, reload and check the place is unchanged.
 
-**An email to you for each sign-up.** On the **auth** service's environment (Vercel, not a committed file) set:
+**Which project.** The sign-up routes run inside whichever Vercel project the web app's `NEXT_PUBLIC_API_BASE_URL` points at (the consolidated
+backend, `atlas-backend` at the time of writing), not in a separate per-service project such as `atlas-auth`. Ask the right one: it is the project
+where `POST <origin>/v1/auth/early-access` with `{}` answers `400`. Environment variables are per project, so set the ones below on that project.
+
+**An email to you for each sign-up.** In that backend project's environment (Vercel, not a committed file) set:
 - `RESEND_API_KEY`: a Resend key that can send. A secret; create it in Resend, paste it into the host, nowhere else.
 - `EARLY_ACCESS_NOTIFY_FROM`: an address on a domain verified in Resend, e.g. `Atlas <hello@example.com>`.
 - `EARLY_ACCESS_NOTIFY_TO`: your inbox. Resend does not need a mailbox on the sending domain; replies go wherever you have set them up to go.
 - Optional `EARLY_ACCESS_NOTIFY_DAILY_CAP` (default 40 per UTC day) and `EARLY_ACCESS_NOTIFY_TIMEOUT_MS` (default 2500).
 
-Then redeploy the auth service (an environment change needs a new deployment). What to expect:
+Then redeploy that project (an environment change needs a new deployment). What to expect:
 - One plain-text email per **new** address with its email, role, place in line and time. Joining twice, or a bot that fills the hidden field, sends
   nothing. The subject has no address in it. Atlas never emails the person who joined.
 - **The cap matters.** Resend's free plan allows 100 emails a day, sent *and received* together, and does not queue or retry past that. Without a
   cap a launch-day spike could use the day's allowance, including the mail you send yourself from the same account. After the cap you get one
   "daily email limit reached" email, and later sign-ups that day are still saved, just not emailed; the list in the database is always complete
   (query in "Inviting people" below). On a paid Resend plan raise the cap.
-- A failed email never fails or blocks a sign-up (it waits at most the timeout). The auth service log shows `early-access sign-up email was not
+- A failed email never fails or blocks a sign-up (it waits at most the timeout). The backend's runtime log shows `early-access sign-up email was not
   accepted` with a `status`: `401` wrong key, `403` sender domain not verified, `422` sender or recipient not accepted, `429` quota. A
   half-set group, or an address that is not an email, turns the emails off and logs one start-up warning naming the setting (never its value).
 - Check it end to end: join with a throwaway address and see the email arrive. `/privacy` already says that notification emails are sent through
