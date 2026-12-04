@@ -54,7 +54,9 @@ export default function PrivacyPage() {
               If you join the early-access list, we store your email address, the answer you give about who you are
               (for example a student or someone looking for a job), the time you agreed, and whether you have been
               invited. We use it only to run the list: to email you when a spot opens and to tell you about Atlas. We
-              do not sell it or share it. Anyone who has your sign-up code can see your place in line, never your
+              do not sell it or share it. Each time someone joins, we also get a notification email in our own inbox
+              with that person&apos;s email address and answer; it goes to us only, and nothing is emailed to you
+              through it. Anyone who has your sign-up code can see your place in line, never your
               address. We keep your entry only as long as we need it to run the list, and we delete it when you ask us
               to: write to the address below from the one you signed up with. Like any website, our host keeps ordinary
               technical request logs.
@@ -83,7 +85,16 @@ export default function PrivacyPage() {
                 Supabase
               </a>
               . If you sign in with Google, Microsoft, or GitHub, those providers process your sign-in per their own
-              privacy policies. The site itself is hosted on{' '}
+              privacy policies. The notification emails about new early-access sign-ups are sent through{' '}
+              <a
+                href="https://resend.com/legal/privacy-policy"
+                className="text-[var(--color-accent)] underline underline-offset-2"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Resend
+              </a>
+              . The site itself is hosted on{' '}
               <a
                 href="https://vercel.com/legal/privacy-policy"
                 className="text-[var(--color-accent)] underline underline-offset-2"

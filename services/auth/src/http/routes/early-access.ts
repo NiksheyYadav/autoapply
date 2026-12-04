@@ -4,6 +4,7 @@ import { AppError } from '@atlas/utils';
 import type { AppDeps } from '../../app.js';
 import {
   canonicalReferralCode,
+  countSignedUpToday,
   countWaiting,
   findStanding,
   newReferralCode,
@@ -18,12 +19,16 @@ import {
  *    a missing consent, a bad address or an unknown interest are all a plain 400.
  *  - POST answers 200 with the same shape for a new address and an existing one, so the response
  *    does not say whether the address was already on the list. (The returned link is the one for
- *    that address, which is what makes re-submitting safe: it is idempotent. Atlas has no email
- *    provider yet, so it cannot verify ownership of an address; once it has, replace this with
- *    "we've emailed your link".)
+ *    that address, which is what makes re-submitting safe: it is idempotent. Atlas does not email
+ *    the people who sign up, so it cannot verify ownership of an address; once it does, replace this
+ *    with "we've emailed your link".)
  *  - A referral code that is malformed or that nobody holds is ignored, not reported.
  *  - Nothing is logged about the request body. Fastify's request log carries the method and URL
- *    only, and these handlers log nothing themselves, so the address never reaches a log line.
+ *    only, and these handlers log at most a status or an error name, so the address never reaches a
+ *    log line.
+ *  - When it is configured, a new sign-up sends the owner one email (see lib/early-access-notify.ts).
+ *    That is the only mail this service sends, it goes to the owner's own inbox, and it cannot fail
+ *    the request.
  *  - Responses are `no-store`: a position is only true for a moment.
  */
 export function earlyAccessRoutes(app: FastifyInstance, deps: AppDeps): void {
@@ -47,7 +52,7 @@ export function earlyAccessRoutes(app: FastifyInstance, deps: AppDeps): void {
       return;
     }
 
-    const code = await signUpForEarlyAccess(deps.sql, {
+    const { code, created } = await signUpForEarlyAccess(deps.sql, {
       email: body.email,
       interest: body.interest,
       referredByCode: canonicalReferralCode(body.ref),
@@ -57,6 +62,24 @@ export function earlyAccessRoutes(app: FastifyInstance, deps: AppDeps): void {
       // The row was deleted in the instant between the two statements. Treat it like any other
       // transient failure: the client can simply submit again.
       throw new AppError('UPSTREAM_UNAVAILABLE', 'Please try again');
+    }
+
+    // Tell the owner, once per new address. Awaited, because a serverless function may be frozen
+    // the moment the response is sent; bounded by the notifier's own timeout, and never able to
+    // fail the sign-up, which is already saved.
+    if (created && deps.earlyAccessNotifier !== undefined) {
+      try {
+        await deps.earlyAccessNotifier.signup({
+          email: body.email,
+          interest: body.interest,
+          position: standing.position,
+          totalWaiting: standing.total_waiting,
+          signedUpToday: await countSignedUpToday(deps.sql),
+          at: new Date(),
+        });
+      } catch (error) {
+        deps.logger.warn({ reason: error instanceof Error ? error.name : 'unknown' }, 'early-access notice skipped');
+      }
     }
     reply.status(200).send(standing);
   });
