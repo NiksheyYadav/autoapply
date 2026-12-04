@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Atlas beta launch video</title>
+<meta name="viewport" content="width=1920, height=1080" />
+<style>
+  @font-face { font-family: 'DM Serif Display'; src: url(fonts/dm-serif-display-latin-400-normal.woff2); font-style: normal; font-weight: 400; }
+  @font-face { font-family: 'DM Serif Display'; src: url(fonts/dm-serif-display-latin-400-italic.woff2); font-style: italic; font-weight: 400; }
+  @font-face { font-family: 'Fragment Mono'; src: url(fonts/fragment-mono-latin-400-normal.woff2); font-weight: 400; }
+  @font-face { font-family: 'Inter'; src: url(fonts/inter-latin-400-normal.woff2); font-weight: 400; }
+  @font-face { font-family: 'Inter'; src: url(fonts/inter-latin-500-normal.woff2); font-weight: 500; }
+  @font-face { font-family: 'Inter'; src: url(fonts/inter-latin-600-normal.woff2); font-weight: 600; }
+  @font-face { font-family: 'Inter'; src: url(fonts/inter-latin-700-normal.woff2); font-weight: 700; }
+
+  /* Same tokens as packages/ui "Obsidian". */
+  :root {
+    --canvas: #000; --raised: #0a0a0c; --surface: #111114;
+    --ink: #e4e4e7; --soft: #a1a1aa; --faint: #71717a;
+    --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.18);
+    --gold: #e5a00d; --gold-soft: rgba(229,160,13,.12); --gold-hi: #fde68a;
+    --green: #34d399; --green-soft: rgba(52,211,153,.12);
+    --orange: #fb923c; --orange-soft: rgba(251,146,60,.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; background: #000; overflow: hidden; }
+  body { font-family: 'Inter', system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  .serif { font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; }
+  .mono { font-family: 'Fragment Mono', ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; }
+  .glow { background: linear-gradient(100deg, #e5a00d 0%, #fde68a 45%, #e5a00d 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 26px rgba(229,160,13,.32)); }
+  em { font-style: italic; }
+
+  /* ---------- backdrop ---------- */
+  .bg { position: absolute; inset: 0; }
+  .grid { position: absolute; inset: 0; background-size: 56px 56px; background-image: linear-gradient(to right, rgba(255,255,255,.028) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.028) 1px, transparent 1px); }
+  .orb { position: absolute; border-radius: 50%; filter: blur(60px); }
+  .o1 { width: 900px; height: 900px; left: -200px; top: -300px; background: radial-gradient(circle, rgba(229,160,13,.20), transparent 62%); }
+  .o2 { width: 800px; height: 800px; right: -260px; top: 180px; background: radial-gradient(circle, rgba(229,160,13,.11), transparent 64%); }
+  .o3 { width: 700px; height: 700px; left: 640px; bottom: -420px; background: radial-gradient(circle, rgba(52,211,153,.06), transparent 64%); }
+  .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.75) 100%); }
+
+  /* ---------- HUD ---------- */
+  .hud-top { position: absolute; left: 96px; top: 60px; display: flex; align-items: center; gap: 16px; opacity: 0; }
+  .hud-top .word { font-size: 36px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid var(--line2); border-radius: 999px; font-size: 15px; color: var(--soft); }
+  .chip.gold { color: var(--gold); border-color: rgba(229,160,13,.45); background: var(--gold-soft); }
+  .route { position: absolute; left: 300px; right: 300px; bottom: 74px; height: 70px; }
+  .route .track { position: absolute; left: 0; right: 0; top: 18px; height: 2px; background: rgba(255,255,255,.12); border-radius: 2px; transform-origin: left; }
+  .route .fill { position: absolute; left: 0; top: 17px; height: 4px; width: 100%; border-radius: 4px; background: linear-gradient(90deg, #e5a00d, #fde68a); box-shadow: 0 0 18px rgba(229,160,13,.6); transform-origin: left; transform: scaleX(0); }
+  .route .wp { position: absolute; top: 0; width: 0; }
+  .route .dot { position: absolute; left: -10px; top: 9px; width: 20px; height: 20px; border-radius: 50%; background: #0a0a0c; border: 2px solid rgba(255,255,255,.28); }
+  .route .lbl { position: absolute; left: -100px; width: 200px; top: 42px; text-align: center; font-size: 16px; color: var(--faint); }
+  .sample { position: absolute; right: 96px; top: 66px; font-size: 14px; color: var(--faint); opacity: 0; }
+
+  /* ---------- scene shell ---------- */
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .feat { display: flex; align-items: center; padding: 0 120px 70px 120px; gap: 70px; }
+  .feat .copy { width: 700px; flex: none; }
+  .feat .vis { position: relative; width: 880px; height: 700px; flex: none; }
+  .step { font-size: 18px; color: var(--gold); margin-bottom: 26px; display: flex; align-items: center; gap: 14px; }
+  .step::before { content: ''; width: 36px; height: 2px; background: var(--gold); }
+  .h { font-size: 92px; line-height: 1.02; letter-spacing: -.01em; }
+  .sub { margin-top: 30px; font-size: 31px; line-height: 1.38; color: var(--soft); }
+  .card { background: linear-gradient(180deg, #141418, #0c0c0f); border: 1px solid var(--line); border-radius: 28px; box-shadow: 0 40px 90px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.05); }
+
+  /* ---------- S1 ---------- */
+  #s1 .tabs { position: absolute; inset: 0; overflow: hidden; }
+  .tab { position: absolute; display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 12px; background: #17171b; border: 1px solid var(--line); color: var(--soft); font-size: 20px; white-space: nowrap; filter: blur(1.5px); }
+  .tab i { width: 14px; height: 14px; border-radius: 4px; background: #3f3f46; display: block; }
+  .s1-copy { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+  .s1-copy .line { font-size: 132px; line-height: 1.05; }
+  .s1-copy .l1, .s1-copy .l2 { color: var(--ink); }
+  .s1-copy .l3 { font-size: 112px; margin-top: 22px; }
+
+  /* ---------- S2 ---------- */
+  #s2 .wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 170px; }
+  #s2 .mark { width: 150px; height: 150px; margin-bottom: 30px; overflow: visible; }
+  #s2 .title { font-size: 190px; line-height: 1; }
+  #s2 .tag { margin-top: 34px; font-size: 40px; color: var(--soft); }
+
+  /* ---------- S3 resume ---------- */
+  .paper { position: absolute; left: 0; top: 70px; width: 430px; height: 560px; border-radius: 20px; background: #f4f4f5; box-shadow: 0 40px 90px rgba(0,0,0,.7); padding: 40px 36px; overflow: hidden; }
+  .paper .bar { height: 12px; border-radius: 6px; background: #d4d4d8; margin-bottom: 16px; }
+  .paper .bar.name { height: 26px; width: 58%; background: #27272a; margin-bottom: 12px; }
+  .paper .bar.role { width: 42%; background: #71717a; margin-bottom: 30px; height: 14px; }
+  .paper .bar.sec { width: 26%; background: #a1a1aa; height: 11px; margin: 26px 0 16px; }
+  .paper .bar.hit { background: #d4d4d8; }
+  .paper .scan { position: absolute; left: 0; right: 0; height: 90px; top: -90px; background: linear-gradient(180deg, transparent, rgba(229,160,13,.38)); border-bottom: 3px solid var(--gold); box-shadow: 0 6px 30px rgba(229,160,13,.7); }
+  .parsed { position: absolute; left: 480px; top: 0; width: 400px; padding: 30px 30px 34px; }
+  .parsed .cap { font-size: 15px; color: var(--faint); margin-bottom: 18px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 12px; }
+  .skill { padding: 11px 18px; border-radius: 999px; border: 1px solid rgba(229,160,13,.4); background: var(--gold-soft); color: #f3c969; font-size: 22px; font-weight: 500; }
+  .ats { display: flex; align-items: center; gap: 26px; margin-top: 34px; padding-top: 30px; border-top: 1px solid var(--line); }
+  .ring { position: relative; width: 150px; height: 150px; flex: none; }
+  .ring svg { width: 150px; height: 150px; transform: rotate(-90deg); }
+  .ring .num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 54px; }
+  .ats .t1 { font-size: 24px; font-weight: 600; }
+  .ats .t2 { font-size: 19px; color: var(--soft); margin-top: 8px; line-height: 1.35; }
+
+  /* ---------- S4 matches ---------- */
+  .jobs { position: absolute; left: 0; top: 0; width: 880px; display: flex; flex-direction: column; gap: 20px; }
+  .job { display: flex; align-items: center; gap: 26px; padding: 22px 28px; border-radius: 24px; }
+  .job.top { border-color: rgba(229,160,13,.6); box-shadow: 0 0 0 1px rgba(229,160,13,.25), 0 0 60px rgba(229,160,13,.16), 0 40px 90px rgba(0,0,0,.6); }
+  .job .sc { position: relative; width: 104px; height: 104px; flex: none; }
+  .job .sc svg { width: 104px; height: 104px; transform: rotate(-90deg); }
+  .job .sc .n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 40px; }
+  .job .meta { flex: 1; min-width: 0; }
+  .job .role { font-size: 29px; font-weight: 600; letter-spacing: -.01em; }
+  .job .co { margin-top: 5px; font-size: 20px; color: var(--soft); }
+  .job .why { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-size: 18px; font-weight: 500; }
+  .pill.ok { color: var(--green); background: var(--green-soft); }
+  .pill.gap { color: var(--orange); background: var(--orange-soft); }
+
+  /* ---------- S5 apply ---------- */
+  .apply { position: absolute; left: 0; top: 0; width: 880px; padding: 34px 38px 38px; }
+  .apply .hd { display: flex; align-items: center; justify-content: space-between; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+  .apply .hd .r { font-size: 28px; font-weight: 600; }
+  .apply .hd .c { font-size: 20px; color: var(--soft); margin-top: 4px; }
+  .check { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .check .row { display: flex; align-items: center; gap: 14px; font-size: 21px; color: var(--ink); padding: 9px 16px; border-radius: 14px; background: rgba(255,255,255,.03); }
+  .check .row b { margin-left: auto; font-weight: 500; font-size: 18px; }
+  .ico { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; flex: none; }
+  .ico.ok { background: var(--green-soft); color: var(--green); }
+  .ico.gap { background: var(--orange-soft); color: var(--orange); }
+  .cta-btn { position: relative; margin-top: 26px; display: flex; align-items: center; justify-content: center; gap: 12px; height: 74px; border-radius: 18px; background: linear-gradient(180deg, #f0b323, #e5a00d); color: #000; font-size: 26px; font-weight: 700; box-shadow: 0 10px 40px rgba(229,160,13,.35); }
+  .ripple { position: absolute; width: 26px; height: 26px; border-radius: 50%; border: 3px solid #000; opacity: 0; }
+  .cursor { position: absolute; left: 0; top: 0; width: 40px; height: 40px; z-index: 5; opacity: 0; filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+  .cursor svg { display: block; transform-origin: 4px 3px; }
+  .tl { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+  .tl .cap { font-size: 15px; color: var(--faint); margin-bottom: 14px; }
+  .tl .st { display: flex; align-items: center; gap: 18px; padding: 5px 0; font-size: 22px; }
+  .tl .st .dotc { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); flex: none; }
+  .tl .st .when { margin-left: auto; font-size: 17px; color: var(--faint); font-family: 'Fragment Mono', monospace; }
+  .note { margin-top: 18px; font-size: 20px; color: var(--soft); }
+
+  /* ---------- S6 reach out ---------- */
+  .contact { position: absolute; left: 0; top: 0; width: 880px; display: flex; align-items: center; gap: 26px; padding: 26px 32px; }
+  .avatar { width: 84px; height: 84px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 600; color: #000; background: linear-gradient(135deg, #fde68a, #e5a00d); }
+  .contact .nm { font-size: 30px; font-weight: 600; }
+  .contact .rl { font-size: 21px; color: var(--soft); margin-top: 4px; }
+  .draft { position: absolute; left: 0; top: 170px; width: 880px; padding: 30px 34px 30px; }
+  .draft .cap { font-size: 15px; color: var(--faint); margin-bottom: 18px; display: flex; justify-content: space-between; }
+  .draft .body { font-size: 27px; line-height: 1.5; color: #d4d4d8; min-height: 170px; }
+  .caret { display: inline-block; width: 3px; height: 30px; background: var(--gold); vertical-align: -5px; margin-left: 2px; }
+  .btns { display: flex; gap: 14px; margin-top: 20px; align-items: center; }
+  .btn { padding: 15px 26px; border-radius: 14px; font-size: 22px; font-weight: 600; border: 1px solid var(--line2); color: var(--ink); background: rgba(255,255,255,.04); }
+  .btn.g { background: var(--gold); color: #000; border-color: var(--gold); }
+  .never { margin-left: auto; font-size: 20px; color: var(--gold); }
+
+  /* ---------- S7 rules ---------- */
+  #s7 .wrap { position: absolute; inset: 0; padding: 0 0 0 220px; display: flex; flex-direction: column; justify-content: center; gap: 46px; }
+  #s7 .tag { font-size: 20px; color: var(--gold); margin-bottom: 8px; }
+  #s7 .rule { display: flex; align-items: center; gap: 34px; font-size: 108px; line-height: 1.05; }
+  #s7 .rule .tick { width: 70px; height: 70px; border-radius: 50%; border: 3px solid var(--gold); background: var(--gold-soft); display: flex; align-items: center; justify-content: center; flex: none; }
+
+  /* ---------- S8 CTA ---------- */
+  #s8 .wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #s8 .brandrow { display: flex; align-items: center; gap: 22px; }
+  #s8 .brandrow svg { width: 84px; height: 84px; }
+  #s8 .brandrow .w { font-size: 74px; }
+  #s8 .big { margin-top: 54px; font-size: 176px; line-height: 1; }
+  #s8 .sub2 { margin-top: 30px; font-size: 38px; color: var(--soft); }
+  #s8 .pillcta { margin-top: 56px; display: inline-flex; align-items: center; gap: 18px; padding: 26px 54px; border-radius: 999px; background: linear-gradient(180deg, #f0b323, #e5a00d); color: #000; font-size: 38px; font-weight: 700; box-shadow: 0 14px 60px rgba(229,160,13,.4); }
+  #s8 .link { margin-top: 30px; font-size: 22px; color: var(--soft); }
+  #s8 .queue { margin-top: 58px; display: flex; gap: 16px; align-items: center; }
+  #s8 .queue i { width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.14); display: block; }
+  #s8 .queue i.me { width: 30px; height: 30px; background: var(--gold); box-shadow: 0 0 30px rgba(229,160,13,.8); }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="bg">
+    <div class="grid" id="grid"></div>
+    <div class="orb o1" id="o1"></div><div class="orb o2" id="o2"></div><div class="orb o3" id="o3"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <!-- persistent HUD -->
+  <div class="hud-top" id="hudTop">
+    <svg width="46" height="46" viewBox="0 0 32 32" fill="none"><path d="M16 2L30 26H2L16 2Z" stroke="#e5a00d" stroke-width="2" stroke-linejoin="round"/><path d="M16 12L24 26H8L16 12Z" fill="#e5a00d" fill-opacity=".2"/><circle cx="16" cy="18" r="2" fill="#e4e4e7"/></svg>
+    <span class="word serif">Atlas</span>
+    <span class="chip gold mono">Beta</span>
+  </div>
+  <div class="sample mono" id="sample">Sample data · beta build</div>
+  <div class="route" id="route">
+    <div class="track" id="rTrack"></div>
+    <div class="fill" id="rFill"></div>
+    <div class="wp" style="left:0%"><div class="dot" id="d0"></div><div class="lbl mono" id="l0">Resume</div></div>
+    <div class="wp" style="left:33.333%"><div class="dot" id="d1"></div><div class="lbl mono" id="l1">Match</div></div>
+    <div class="wp" style="left:66.666%"><div class="dot" id="d2"></div><div class="lbl mono" id="l2">Apply</div></div>
+    <div class="wp" style="left:100%"><div class="dot" id="d3"></div><div class="lbl mono" id="l3">Reach out</div></div>
+  </div>
+
+  <!-- S1: the problem -->
+  <section class="scene" id="s1">
+    <div class="tabs" id="tabs"></div>
+    <div class="s1-copy">
+      <div class="line l1 serif" id="s1l1">200 tabs open.</div>
+      <div class="line l2 serif" id="s1l2">14 spreadsheets.</div>
+      <div class="line l3 serif" id="s1l3"><em class="glow">No idea where you stand.</em></div>
+    </div>
+  </section>
+
+  <!-- S2: brand -->
+  <section class="scene" id="s2">
+    <div class="wrap">
+      <svg class="mark" id="s2mark" viewBox="0 0 32 32" fill="none"><path id="s2peak" pathLength="1" d="M16 2L30 26H2L16 2Z" stroke="#e5a00d" stroke-width="1.4" stroke-linejoin="round"/><path id="s2fill" d="M16 12L24 26H8L16 12Z" fill="#e5a00d" fill-opacity=".22"/><circle id="s2dot" cx="16" cy="18" r="1.7" fill="#e4e4e7"/></svg>
+      <div class="title serif" id="s2title">Meet <em class="glow">Atlas</em>.</div>
+      <div class="tag" id="s2tag">Your job search, on one route.</div>
+    </div>
+  </section>
+
+  <!-- S3: resume -->
+  <section class="scene feat" id="s3">
+    <div class="copy">
+      <div class="step mono" id="s3step">01 · Resume</div>
+      <div class="h serif" id="s3h">Upload once.<br><em class="glow">Atlas reads it.</em></div>
+      <div class="sub" id="s3sub">PDF, DOCX or plain text, turned into skills, experience and an ATS readability check.</div>
+    </div>
+    <div class="vis">
+      <div class="paper" id="paper">
+        <div class="bar name"></div><div class="bar role"></div>
+        <div class="bar" style="width:92%"></div><div class="bar" style="width:84%"></div>
+        <div class="bar sec"></div>
+        <div class="bar hit" id="h1" style="width:70%"></div><div class="bar" style="width:88%"></div><div class="bar hit" id="h2" style="width:64%"></div><div class="bar" style="width:76%"></div>
+        <div class="bar sec"></div>
+        <div class="bar" style="width:90%"></div><div class="bar hit" id="h3" style="width:58%"></div><div class="bar" style="width:82%"></div>
+        <div class="scan" id="scan"></div>
+      </div>
+      <div class="card parsed" id="parsed">
+        <div class="cap mono">Parsed profile</div>
+        <div class="chips" id="skills"></div>
+        <div class="ats">
+          <div class="ring"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="12"/><circle id="atsC" cx="75" cy="75" r="64" fill="none" stroke="#34d399" stroke-width="12" stroke-linecap="round" stroke-dasharray="402.12" stroke-dashoffset="402.12"/></svg><div class="num serif" id="atsN">0</div></div>
+          <div><div class="t1">ATS readability</div><div class="t2">Sections found.<br>Add measurable results.</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- S4: matches -->
+  <section class="scene feat" id="s4">
+    <div class="copy">
+      <div class="step mono" id="s4step">02 · Match</div>
+      <div class="h serif" id="s4h">Every job, scored<br><em class="glow">with a reason.</em></div>
+      <div class="sub" id="s4sub">Not a mystery number. You see which skills match and which are gaps.</div>
+    </div>
+    <div class="vis"><div class="jobs" id="jobs"></div></div>
+  </section>
+
+  <!-- S5: apply -->
+  <section class="scene feat" id="s5">
+    <div class="copy">
+      <div class="step mono" id="s5step">03 · Apply</div>
+      <div class="h serif" id="s5h">You apply.<br><em class="glow">Atlas keeps score.</em></div>
+      <div class="sub" id="s5sub">Check your resume against the job, apply on the employer's own page, and track every step in one place.</div>
+    </div>
+    <div class="vis">
+      <div class="card apply" id="apply">
+        <div class="hd"><div><div class="r">Backend Engineer</div><div class="c">Northwind Labs · Remote</div></div><span class="chip gold mono">Match 92</span></div>
+        <div class="check">
+          <div class="row" id="ck1"><span class="ico ok">✓</span>Skills match<b style="color:var(--green)">8 of 9</b></div>
+          <div class="row" id="ck2"><span class="ico gap">!</span>Gap: Kubernetes<b style="color:var(--orange)">1 gap</b></div>
+          <div class="row" id="ck3"><span class="ico ok">✓</span>Readable by applicant tracking systems<b style="color:var(--green)">OK</b></div>
+        </div>
+        <div class="cta-btn" id="applyBtn">Apply on the employer's site ↗<span class="ripple" id="rip"></span></div>
+        <div class="tl" id="tl">
+          <div class="cap mono">Your application</div>
+          <div class="st" id="st1"><span class="dotc" id="sd1"></span>Draft created<span class="when">10:41</span></div>
+          <div class="st" id="st2"><span class="dotc" id="sd2"></span>Employer page opened<span class="when">10:42</span></div>
+          <div class="st" id="st3"><span class="dotc" id="sd3"></span>Marked as submitted by you<span class="when">10:49</span></div>
+        </div>
+      </div>
+      <div class="cursor" id="cursor"><svg id="cursorSvg" viewBox="0 0 24 24" width="40" height="40"><path d="M3 2l7.5 19 2.6-7.9L21 10.6 3 2z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+    </div>
+  </section>
+
+  <!-- S6: reach out -->
+  <section class="scene feat" id="s6">
+    <div class="copy">
+      <div class="step mono" id="s6step">04 · Reach out</div>
+      <div class="h serif" id="s6h">Find your way in.<br><em class="glow">You hit send.</em></div>
+      <div class="sub" id="s6sub">Get a draft you can edit, copy it or open it in your mail app. Atlas never sends for you.</div>
+    </div>
+    <div class="vis">
+      <div class="card contact" id="contact">
+        <div class="avatar">PS</div>
+        <div><div class="nm">Priya S.</div><div class="rl">Engineering Manager · Northwind Labs</div></div>
+        <span class="chip mono" style="margin-left:auto">Sample contact</span>
+      </div>
+      <div class="card draft" id="draft">
+        <div class="cap mono"><span>Draft message</span><span>Edit before you send</span></div>
+        <div class="body" id="draftBody"></div>
+        <div class="btns" id="btns"><span class="btn g">Copy</span><span class="btn">Open in mail</span><span class="btn">I sent this</span><span class="never mono" id="never">Atlas sends nothing</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- S7: rules -->
+  <section class="scene" id="s7">
+    <div class="wrap">
+      <div class="tag mono" id="s7tag">How we play it</div>
+      <div class="rule serif" id="r1"><span class="tick"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#e5a00d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>No bots filling in forms.</span></div>
+      <div class="rule serif" id="r2"><span class="tick"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#e5a00d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>No emails in your name.</span></div>
+      <div class="rule serif" id="r3"><span class="tick"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#e5a00d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>Your data: export or <em class="glow">delete</em>, anytime.</span></div>
+    </div>
+  </section>
+
+  <!-- S8: call to action -->
+  <section class="scene" id="s8">
+    <div class="wrap">
+      <div class="brandrow" id="s8brand">
+        <svg viewBox="0 0 32 32" fill="none"><path d="M16 2L30 26H2L16 2Z" stroke="#e5a00d" stroke-width="2" stroke-linejoin="round"/><path d="M16 12L24 26H8L16 12Z" fill="#e5a00d" fill-opacity=".2"/><circle cx="16" cy="18" r="2" fill="#e4e4e7"/></svg>
+        <span class="w serif">Atlas</span>
+        <span class="chip gold mono">Early access beta</span>
+      </div>
+      <div class="big serif" id="s8big"><em class="glow">Get in line.</em></div>
+      <div class="sub2" id="s8sub">Be one of the first to plot your route.</div>
+      <div class="pillcta" id="s8cta">Request early access <span>→</span></div>
+      <div class="link mono" id="s8link">Link in the post ↓</div>
+      <div class="queue" id="queue"></div>
+    </div>
+  </section>
+</div>
+<script src="timeline.js"></script>
+</body>
+</html>
