@@ -76541,6 +76541,34 @@ var deleteAccountResponseSchema = external_exports.object({
 var DELETE_ACCOUNT_BLOCKERS = ["sole_owner_of_organization", "active_connected_accounts"];
 var deleteAccountBlockerSchema = external_exports.enum(DELETE_ACCOUNT_BLOCKERS);
 
+// packages/types/src/early-access.ts
+var EARLY_ACCESS_INTERESTS = ["job_seeker", "student", "university", "other"];
+var EARLY_ACCESS_STATUSES = ["waiting", "invited", "joined"];
+var REFERRAL_CODE_PATTERN = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/;
+var MAX_REFERRAL_BONUS_DAYS = 10;
+var EARLY_ACCESS_EMAIL_MAX_LENGTH = 254;
+var earlyAccessSignupRequestSchema = external_exports.object({
+  // Trimmed and lower-cased before validation: the table stores one row per lower-cased
+  // address, so "A@x.com " and "a@x.com" are the same person.
+  email: external_exports.string().max(320).trim().toLowerCase().pipe(external_exports.email().max(EARLY_ACCESS_EMAIL_MAX_LENGTH)),
+  interest: external_exports.enum(EARLY_ACCESS_INTERESTS),
+  /** Must be exactly true: the page's checkbox. A missing or false value is refused. */
+  consent: external_exports.literal(true),
+  /** Another person's referral code. Malformed or unknown codes are ignored, never reported. */
+  ref: external_exports.string().max(32).optional(),
+  /** Honeypot: hidden from people by the form, filled in by form-stuffing bots. */
+  website: external_exports.string().max(200).optional()
+}).strict();
+var earlyAccessStandingSchema = external_exports.object({
+  code: external_exports.string().regex(REFERRAL_CODE_PATTERN),
+  status: external_exports.enum(EARLY_ACCESS_STATUSES),
+  position: external_exports.number().int().min(1).nullable(),
+  total_waiting: external_exports.number().int().min(0),
+  referral_count: external_exports.number().int().min(0),
+  /** Days of queue credit earned so far: referral_count, capped at MAX_REFERRAL_BONUS_DAYS. */
+  referral_bonus_days: external_exports.number().int().min(0).max(MAX_REFERRAL_BONUS_DAYS)
+});
+
 // packages/auth-kit/src/tokens.ts
 function createTokenVerifierConfig(env2) {
   const authBase = `${env2.SUPABASE_URL}/auth/v1`;
@@ -81961,6 +81989,17 @@ var ForeignKey = class {
     return name ?? `${chunks.join("_")}_fk`;
   }
 };
+function foreignKey(config2) {
+  function mappedConfig() {
+    const { name, columns: columns2, foreignColumns } = config2;
+    return {
+      name,
+      columns: columns2,
+      foreignColumns
+    };
+  }
+  return new ForeignKeyBuilder(mappedConfig);
+}
 
 // node_modules/.pnpm/drizzle-orm@0.45.4_@opentelemetry+api@1.9.1_postgres@4.1.1/node_modules/drizzle-orm/tracing-utils.js
 function iife(fn, ...args) {
@@ -88740,6 +88779,7 @@ __export(schema_exports, {
   connectorAccounts: () => connectorAccounts,
   contacts: () => contacts,
   contactsRelations: () => contactsRelations,
+  earlyAccessSignups: () => earlyAccessSignups,
   employmentTypeEnum: () => employmentTypeEnum,
   eventConsumers: () => eventConsumers,
   eventDeliveries: () => eventDeliveries,
@@ -89074,6 +89114,63 @@ var jobSources = pgTable(
     check2(
       "job_sources_board_token_check",
       sql`${table2.boardToken} ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$'`
+    )
+  ]
+);
+
+// packages/db/src/schema/early-access.ts
+var earlyAccessSignups = pgTable(
+  "early_access_signups",
+  {
+    signupId: uuid3("signup_id").primaryKey().defaultRandom(),
+    /** Stored lower-cased and trimmed; one row per address. */
+    email: text3("email").notNull(),
+    /** `job_seeker` | `student` | `university` | `other`. */
+    interest: text3("interest").notNull(),
+    /** What this person shares to move up the line. Random, 8 characters, never derived from the email. */
+    referralCode: text3("referral_code").notNull(),
+    /** The code of the person who referred this one. Null when none, or when that code was unknown. */
+    referredByCode: text3("referred_by_code"),
+    /** `waiting` | `invited` | `joined`. Only the owner moves a row past `waiting`. */
+    status: text3("status").notNull().default("waiting"),
+    /** When the person ticked the consent box. Required: no consent, no row. */
+    consentedAt: timestamp2("consented_at", { withTimezone: true, mode: "string" }).notNull(),
+    createdAt: timestamp2("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    /** Set by the owner when status becomes `invited`. */
+    invitedAt: timestamp2("invited_at", { withTimezone: true, mode: "string" })
+  },
+  (table2) => [
+    unique("early_access_signups_email_key").on(table2.email),
+    unique("early_access_signups_referral_code_key").on(table2.referralCode),
+    // A referrer who is removed (deletion on request) leaves their referrals standing, just
+    // without the credit link.
+    foreignKey({
+      name: "early_access_signups_referred_by_fkey",
+      columns: [table2.referredByCode],
+      foreignColumns: [table2.referralCode]
+    }).onDelete("set null"),
+    index("early_access_signups_referred_by_idx").on(table2.referredByCode),
+    index("early_access_signups_status_created_idx").on(table2.status, table2.createdAt),
+    check2(
+      "early_access_signups_email_check",
+      sql`${table2.email} = lower(btrim(${table2.email})) AND char_length(${table2.email}) BETWEEN 3 AND 254`
+    ),
+    check2(
+      "early_access_signups_interest_check",
+      sql`${table2.interest} IN ('job_seeker', 'student', 'university', 'other')`
+    ),
+    check2(
+      "early_access_signups_status_check",
+      sql`${table2.status} IN ('waiting', 'invited', 'joined')`
+    ),
+    // Same alphabet and length as REFERRAL_CODE_PATTERN in @atlas/types.
+    check2(
+      "early_access_signups_referral_code_check",
+      sql`${table2.referralCode} ~ '^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$'`
+    ),
+    check2(
+      "early_access_signups_no_self_referral_check",
+      sql`${table2.referredByCode} IS NULL OR ${table2.referredByCode} <> ${table2.referralCode}`
     )
   ]
 );

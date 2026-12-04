@@ -100,9 +100,9 @@ describe.skipIf(!testDatabaseUrl)('early-access waitlist, against Postgres', () 
       expect(second.body.code).toBe(first.body.code);
       const row = await rowOf(stored);
       expect(row?.referral_code).toBe(first.body.code);
-      const [{ n }] = await h.handle.sql<{ n: number }[]>`
+      const [counted] = await h.handle.sql<{ n: number }[]>`
         SELECT count(*)::int AS n FROM early_access_signups WHERE lower(email) = ${stored}`;
-      expect(n).toBe(1);
+      expect(counted?.n).toBe(1);
     });
 
     it('records the consent time and nothing the client could have chosen', async () => {
@@ -149,8 +149,8 @@ describe.skipIf(!testDatabaseUrl)('early-access waitlist, against Postgres', () 
       const results = await Promise.all(Array.from({ length: 25 }, () => signUp(email)));
       expect(results.map((result) => result.status)).toEqual(Array(25).fill(200));
       expect(new Set(results.map((result) => result.body.code)).size).toBe(1);
-      const [{ n }] = await h.handle.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM early_access_signups WHERE email = ${email}`;
-      expect(n).toBe(1);
+      const [counted] = await h.handle.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM early_access_signups WHERE email = ${email}`;
+      expect(counted?.n).toBe(1);
     });
 
     it('gives simultaneous sign-ups for different addresses different codes, and loses none', async () => {
@@ -158,9 +158,9 @@ describe.skipIf(!testDatabaseUrl)('early-access waitlist, against Postgres', () 
       const results = await Promise.all(emails.map((email) => signUp(email)));
       expect(results.every((result) => result.status === 200)).toBe(true);
       expect(new Set(results.map((result) => result.body.code)).size).toBe(25);
-      const [{ n }] = await h.handle.sql<{ n: number }[]>`
+      const [counted] = await h.handle.sql<{ n: number }[]>`
         SELECT count(*)::int AS n FROM early_access_signups WHERE email = ANY (${emails}::text[])`;
-      expect(n).toBe(25);
+      expect(counted?.n).toBe(25);
     });
   });
 
