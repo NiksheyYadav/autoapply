@@ -9,6 +9,11 @@ import {
 } from '@atlas/config';
 import { z } from 'zod';
 
+/** An env var that Vercel and `.env` files often leave present but blank: blank means "not set". */
+function blankToUndefined(value: unknown): unknown {
+  return typeof value === 'string' && value.trim() === '' ? undefined : value;
+}
+
 export const authServiceEnvSchema = z.object({
   ...baseEnvSchema.shape,
   ...databaseEnvSchema.shape,
@@ -39,6 +44,31 @@ export const authServiceEnvSchema = z.object({
   EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(30),
   EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(120),
   EARLY_ACCESS_RATE_LIMIT_WINDOW: rateLimitWindowSchema.default('1 hour'),
+  /**
+   * Optional: an email to the owner's own inbox for each new early-access sign-up, sent through
+   * Resend's HTTP API. All three of the first group must be set for it to run; with any missing it
+   * does nothing (a partly set group is reported once at start-up). It never emails the person who
+   * signed up, and a failure here never fails or slows the sign-up beyond the timeout below.
+   *
+   *   RESEND_API_KEY            a Resend API key allowed to send. A secret: set it in the host's
+   *                             environment only, never in code or a committed file.
+   *   EARLY_ACCESS_NOTIFY_FROM  a sender on a domain verified in Resend, e.g. "Atlas <hello@example.com>".
+   *   EARLY_ACCESS_NOTIFY_TO    the one inbox that receives the notices.
+   *
+   * EARLY_ACCESS_NOTIFY_DAILY_CAP is how many sign-ups per UTC day are emailed. Resend's free plan
+   * allows 100 emails a day (sent and received together) and does not queue or retry past that, so
+   * an uncapped launch-day spike could use up the allowance other mail from the same account needs.
+   * The sign-up after the cap sends one "limit reached" notice; later ones are saved, not emailed.
+   * 0 turns the notices off without removing the keys.
+   */
+  // These four are deliberately forgiving: a typo in an optional courtesy feature must never stop the
+  // auth service (and so sign-in) from starting. The addresses are checked where they are used,
+  // which turns the notices off with a warning; a bad number falls back to its default.
+  RESEND_API_KEY: z.preprocess(blankToUndefined, z.string().trim().max(500).optional()),
+  EARLY_ACCESS_NOTIFY_FROM: z.preprocess(blankToUndefined, z.string().trim().max(200).optional()),
+  EARLY_ACCESS_NOTIFY_TO: z.preprocess(blankToUndefined, z.string().trim().max(320).optional()),
+  EARLY_ACCESS_NOTIFY_DAILY_CAP: z.coerce.number().int().min(0).max(100000).catch(40).default(40),
+  EARLY_ACCESS_NOTIFY_TIMEOUT_MS: z.coerce.number().int().min(250).max(10000).catch(2500).default(2500),
 });
 
 export type AuthServiceEnv = z.infer<typeof authServiceEnvSchema>;

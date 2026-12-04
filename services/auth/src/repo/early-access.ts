@@ -48,7 +48,8 @@ export interface EarlyAccessInput {
 }
 
 /**
- * Adds an address to the list, or finds its existing row, and returns that row's referral code.
+ * Adds an address to the list, or finds its existing row, and returns that row's referral code and
+ * whether this call created the row.
  * Safe to call any number of times, concurrently, for the same address: the unique index on
  * `email` decides, `ON CONFLICT DO NOTHING` makes the loser fall through to a read, and every
  * caller ends up with the same code.
@@ -61,7 +62,10 @@ export interface EarlyAccessInput {
  * A referral code nobody holds is not an error and is not reported: the row is stored without a
  * referrer, so the endpoint is not an oracle for which codes exist.
  */
-export async function signUpForEarlyAccess(sql: postgres.Sql, input: EarlyAccessInput): Promise<string> {
+export async function signUpForEarlyAccess(
+  sql: postgres.Sql,
+  input: EarlyAccessInput,
+): Promise<{ code: string; created: boolean }> {
   for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt += 1) {
     try {
       const inserted = await sql<{ referral_code: string }[]>`
@@ -75,11 +79,13 @@ export async function signUpForEarlyAccess(sql: postgres.Sql, input: EarlyAccess
         )
         ON CONFLICT (email) DO NOTHING
         RETURNING referral_code`;
-      if (inserted[0] !== undefined) return inserted[0].referral_code;
+      // Only the call that actually inserted the row reports `created`, so a repeat or lost race
+      // never reads as a new person (the owner is emailed once per address).
+      if (inserted[0] !== undefined) return { code: inserted[0].referral_code, created: true };
 
       const existing = await sql<{ referral_code: string }[]>`
         SELECT referral_code FROM early_access_signups WHERE email = ${input.email}`;
-      if (existing[0] !== undefined) return existing[0].referral_code;
+      if (existing[0] !== undefined) return { code: existing[0].referral_code, created: false };
       // The row was removed between the conflict and the read (deletion on request): go round again.
     } catch (error) {
       if (!isReferralCodeCollision(error)) throw error;
@@ -141,6 +147,19 @@ export async function findStanding(sql: postgres.Sql, code: string): Promise<Ear
       FROM ranked me
      WHERE me.referral_code = ${code}`;
   return rows[0] ?? null;
+}
+
+/**
+ * How many rows were created since 00:00 UTC today, whatever their status. The owner's sign-up
+ * emails are capped per UTC day (the sending allowance resets at midnight UTC); counting rows
+ * rather than keeping a counter in memory means every function instance agrees.
+ */
+export async function countSignedUpToday(sql: postgres.Sql): Promise<number> {
+  const rows = await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n
+      FROM early_access_signups
+     WHERE created_at >= (date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')`;
+  return rows[0]?.n ?? 0;
 }
 
 /** How many people are waiting, for answering a honeypot hit with something plausible. */

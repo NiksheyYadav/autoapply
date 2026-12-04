@@ -22,6 +22,7 @@ import { earlyAccessRoutes } from './http/routes/early-access.js';
 import { exportAccountRoute } from './http/routes/export-account.js';
 import { healthRoute } from './http/routes/health.js';
 import { meRoute } from './http/routes/me.js';
+import type { EarlyAccessNotifier } from './lib/early-access-notify.js';
 import type { ExportLimits } from './lib/export-budget.js';
 
 export interface AppDeps {
@@ -34,6 +35,8 @@ export interface AppDeps {
   storage: StorageDriver;
   /** Size bounds for the account export. Tests shrink them; production uses the defaults. */
   exportLimits?: ExportLimits;
+  /** Emails the owner about new early-access sign-ups. Absent (the default) means no email is sent. */
+  earlyAccessNotifier?: EarlyAccessNotifier;
 }
 
 const STATUS_TO_CODE: Partial<Record<number, ErrorCode>> = {

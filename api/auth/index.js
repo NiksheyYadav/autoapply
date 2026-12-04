@@ -82249,10 +82249,10 @@ async function signUpForEarlyAccess(sql3, input2) {
         )
         ON CONFLICT (email) DO NOTHING
         RETURNING referral_code`;
-      if (inserted[0] !== void 0) return inserted[0].referral_code;
+      if (inserted[0] !== void 0) return { code: inserted[0].referral_code, created: true };
       const existing = await sql3`
         SELECT referral_code FROM early_access_signups WHERE email = ${input2.email}`;
-      if (existing[0] !== void 0) return existing[0].referral_code;
+      if (existing[0] !== void 0) return { code: existing[0].referral_code, created: false };
     } catch (error63) {
       if (!isReferralCodeCollision(error63)) throw error63;
     }
@@ -82289,6 +82289,13 @@ async function findStanding(sql3, code) {
      WHERE me.referral_code = ${code}`;
   return rows[0] ?? null;
 }
+async function countSignedUpToday(sql3) {
+  const rows = await sql3`
+    SELECT count(*)::int AS n
+      FROM early_access_signups
+     WHERE created_at >= (date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')`;
+  return rows[0]?.n ?? 0;
+}
 async function countWaiting(sql3) {
   const rows = await sql3`SELECT count(*)::int AS n FROM early_access_signups WHERE status = 'waiting'`;
   return rows[0]?.n ?? 0;
@@ -82312,7 +82319,7 @@ function earlyAccessRoutes(app2, deps) {
       reply.status(200).send(decoy);
       return;
     }
-    const code = await signUpForEarlyAccess(deps.sql, {
+    const { code, created } = await signUpForEarlyAccess(deps.sql, {
       email: body.email,
       interest: body.interest,
       referredByCode: canonicalReferralCode(body.ref)
@@ -82320,6 +82327,20 @@ function earlyAccessRoutes(app2, deps) {
     const standing = await findStanding(deps.sql, code);
     if (standing === null) {
       throw new AppError("UPSTREAM_UNAVAILABLE", "Please try again");
+    }
+    if (created && deps.earlyAccessNotifier !== void 0) {
+      try {
+        await deps.earlyAccessNotifier.signup({
+          email: body.email,
+          interest: body.interest,
+          position: standing.position,
+          totalWaiting: standing.total_waiting,
+          signedUpToday: await countSignedUpToday(deps.sql),
+          at: /* @__PURE__ */ new Date()
+        });
+      } catch (error63) {
+        deps.logger.warn({ reason: error63 instanceof Error ? error63.name : "unknown" }, "early-access notice skipped");
+      }
     }
     reply.status(200).send(standing);
   });
@@ -82928,6 +82949,9 @@ function buildApp(deps) {
 }
 
 // services/auth/src/env.ts
+function blankToUndefined(value2) {
+  return typeof value2 === "string" && value2.trim() === "" ? void 0 : value2;
+}
 var authServiceEnvSchema = external_exports.object({
   ...baseEnvSchema.shape,
   ...databaseEnvSchema.shape,
@@ -82957,11 +82981,141 @@ var authServiceEnvSchema = external_exports.object({
    */
   EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX: external_exports.coerce.number().int().min(1).default(30),
   EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX: external_exports.coerce.number().int().min(1).default(120),
-  EARLY_ACCESS_RATE_LIMIT_WINDOW: rateLimitWindowSchema.default("1 hour")
+  EARLY_ACCESS_RATE_LIMIT_WINDOW: rateLimitWindowSchema.default("1 hour"),
+  /**
+   * Optional: an email to the owner's own inbox for each new early-access sign-up, sent through
+   * Resend's HTTP API. All three of the first group must be set for it to run; with any missing it
+   * does nothing (a partly set group is reported once at start-up). It never emails the person who
+   * signed up, and a failure here never fails or slows the sign-up beyond the timeout below.
+   *
+   *   RESEND_API_KEY            a Resend API key allowed to send. A secret: set it in the host's
+   *                             environment only, never in code or a committed file.
+   *   EARLY_ACCESS_NOTIFY_FROM  a sender on a domain verified in Resend, e.g. "Atlas <hello@example.com>".
+   *   EARLY_ACCESS_NOTIFY_TO    the one inbox that receives the notices.
+   *
+   * EARLY_ACCESS_NOTIFY_DAILY_CAP is how many sign-ups per UTC day are emailed. Resend's free plan
+   * allows 100 emails a day (sent and received together) and does not queue or retry past that, so
+   * an uncapped launch-day spike could use up the allowance other mail from the same account needs.
+   * The sign-up after the cap sends one "limit reached" notice; later ones are saved, not emailed.
+   * 0 turns the notices off without removing the keys.
+   */
+  // These four are deliberately forgiving: a typo in an optional courtesy feature must never stop the
+  // auth service (and so sign-in) from starting. The addresses are checked where they are used,
+  // which turns the notices off with a warning; a bad number falls back to its default.
+  RESEND_API_KEY: external_exports.preprocess(blankToUndefined, external_exports.string().trim().max(500).optional()),
+  EARLY_ACCESS_NOTIFY_FROM: external_exports.preprocess(blankToUndefined, external_exports.string().trim().max(200).optional()),
+  EARLY_ACCESS_NOTIFY_TO: external_exports.preprocess(blankToUndefined, external_exports.string().trim().max(320).optional()),
+  EARLY_ACCESS_NOTIFY_DAILY_CAP: external_exports.coerce.number().int().min(0).max(1e5).catch(40).default(40),
+  EARLY_ACCESS_NOTIFY_TIMEOUT_MS: external_exports.coerce.number().int().min(250).max(1e4).catch(2500).default(2500)
 });
 function loadAuthServiceEnv(source = process.env) {
   const normalized = { ...source, PORT: source.PORT ?? source.AUTH_SERVICE_PORT };
   return loadEnv("auth-service", authServiceEnvSchema, normalized);
+}
+
+// services/auth/src/lib/early-access-notify.ts
+var RESEND_EMAILS_URL = "https://api.resend.com/emails";
+var emailSchema = external_exports.string().email();
+var SENDER = /^(?:[^<>\r\n]{0,100}<([^<>\s]+)>|([^<>\s]+))$/;
+function isValidSender(from) {
+  const match = SENDER.exec(from);
+  const address = match?.[1] ?? match?.[2];
+  return address !== void 0 && emailSchema.safeParse(address).success;
+}
+function notifierConfigFromEnv(env2, logger2) {
+  const apiKey = env2.RESEND_API_KEY;
+  const from = env2.EARLY_ACCESS_NOTIFY_FROM;
+  const to = env2.EARLY_ACCESS_NOTIFY_TO;
+  const present = [apiKey, from, to].filter((value2) => value2 !== void 0).length;
+  if (present === 0) return void 0;
+  if (apiKey === void 0 || from === void 0 || to === void 0) {
+    const missing = [
+      apiKey === void 0 ? "RESEND_API_KEY" : null,
+      from === void 0 ? "EARLY_ACCESS_NOTIFY_FROM" : null,
+      to === void 0 ? "EARLY_ACCESS_NOTIFY_TO" : null
+    ].filter((name) => name !== null);
+    logger2?.warn({ missing }, "early-access sign-up emails are off: the settings are incomplete");
+    return void 0;
+  }
+  if (!isValidSender(from) || !emailSchema.safeParse(to).success) {
+    const invalid2 = [
+      isValidSender(from) ? null : "EARLY_ACCESS_NOTIFY_FROM",
+      emailSchema.safeParse(to).success ? null : "EARLY_ACCESS_NOTIFY_TO"
+    ].filter((name) => name !== null);
+    logger2?.warn({ invalid: invalid2 }, "early-access sign-up emails are off: an address setting is not a valid email");
+    return void 0;
+  }
+  if (env2.EARLY_ACCESS_NOTIFY_DAILY_CAP === 0) return void 0;
+  return {
+    apiKey,
+    from,
+    to,
+    dailyCap: env2.EARLY_ACCESS_NOTIFY_DAILY_CAP,
+    timeoutMs: env2.EARLY_ACCESS_NOTIFY_TIMEOUT_MS
+  };
+}
+function signupEmail(notice) {
+  const place = notice.position === null ? "no longer waiting" : `#${notice.position} of ${notice.totalWaiting} waiting`;
+  return {
+    // No address in the subject: subjects show up in lock-screen notifications and mail previews.
+    subject: notice.position === null ? "Atlas waitlist: new sign-up" : `Atlas waitlist: sign-up #${notice.position}`,
+    text: [
+      "A new person joined the Atlas early-access list.",
+      "",
+      `Email:    ${notice.email}`,
+      `Role:     ${notice.interest}`,
+      `Place:    ${place}`,
+      `Time:     ${notice.at.toISOString()} (UTC)`,
+      "",
+      "This copy is for you only. Atlas sent nothing to this person.",
+      "The whole list, in order, is in the early_access_signups table."
+    ].join("\n")
+  };
+}
+function capReachedEmail(cap) {
+  return {
+    subject: "Atlas waitlist: daily email limit reached",
+    text: [
+      `${cap} sign-ups have been emailed to you so far today (UTC).`,
+      "",
+      "Sign-ups after this one are still saved, but they will not be emailed today. The cap keeps a",
+      "busy day from using up the sending allowance your Resend account needs for other mail.",
+      "The whole list, in order, is in the early_access_signups table.",
+      "",
+      "To change the cap, set EARLY_ACCESS_NOTIFY_DAILY_CAP on the auth service."
+    ].join("\n")
+  };
+}
+function createEarlyAccessNotifier(options) {
+  const { config: config2, logger: logger2 } = options;
+  const doFetch = options.fetchImpl ?? fetch;
+  async function send(message2) {
+    try {
+      const response = await doFetch(RESEND_EMAILS_URL, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${config2.apiKey}`,
+          "content-type": "application/json",
+          // Resend can answer a client with no User-Agent with a 403 (code 1010).
+          "user-agent": "atlas-auth-service/1.0"
+        },
+        body: JSON.stringify({ from: config2.from, to: [config2.to], subject: message2.subject, text: message2.text }),
+        signal: AbortSignal.timeout(config2.timeoutMs)
+      });
+      if (!response.ok) {
+        logger2.warn({ status: response.status }, "early-access sign-up email was not accepted");
+      }
+    } catch (error63) {
+      const reason = error63 instanceof Error ? error63.name : "unknown";
+      logger2.warn({ reason }, "early-access sign-up email could not be sent");
+    }
+  }
+  return {
+    async signup(notice) {
+      if (notice.signedUpToday > config2.dailyCap + 1) return;
+      await send(notice.signedUpToday === config2.dailyCap + 1 ? capReachedEmail(config2.dailyCap) : signupEmail(notice));
+    }
+  };
 }
 
 // services/auth/src/index.ts
@@ -82974,7 +83128,17 @@ var { options: storageOptions, warning: storageWarning } = storageOptionsFromEnv
 if (storageWarning) logger.warn(storageWarning);
 var storage = createStorage(storageOptions);
 var tokenVerifier = createTokenVerifierConfig(env);
-var app = buildApp({ db, sql: sql2, env, logger, tokenVerifier, storage });
+var notifierConfig = notifierConfigFromEnv(env, logger);
+var earlyAccessNotifier = notifierConfig === void 0 ? void 0 : createEarlyAccessNotifier({ config: notifierConfig, logger });
+var app = buildApp({
+  db,
+  sql: sql2,
+  env,
+  logger,
+  tokenVerifier,
+  storage,
+  ...earlyAccessNotifier === void 0 ? {} : { earlyAccessNotifier }
+});
 var index_default = createVercelHandler(app);
 if (!process.env.VERCEL) {
   const shutdown = async (signal) => {
