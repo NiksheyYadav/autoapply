@@ -247,6 +247,8 @@ describe.skipIf(!adminUrl)('rls.sql (Data API lockdown of schema public)', () =>
       'organization_members',
       // Added after rls.sql was written: covered by its blanket "every table in public" rule.
       'job_sources',
+      // Public-internet email addresses: the table that most needs the lockdown.
+      'early_access_signups',
     ]) {
       expect(publicTables).toContain(required);
     }

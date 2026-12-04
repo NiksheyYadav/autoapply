@@ -35,6 +35,7 @@ describe('schema definition', () => {
       'jobs',
       'companies',
       'job_sources',
+      'early_access_signups',
       'applications',
       'contacts',
       'messages',
@@ -91,6 +92,30 @@ describe('generated migration', () => {
       `CONSTRAINT "job_sources_board_token_check" CHECK ("job_sources"."board_token" ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$')`,
     );
     expect(sqlText).toContain(`CREATE TYPE "public"."job_board_provider" AS ENUM('greenhouse', 'lever', 'ashby')`);
+  });
+
+  it('keeps the early-access list to one row per address, with its invariants in the database', () => {
+    // early_access_signups holds email addresses collected from the public internet: the table
+    // itself refuses upper-case or padded addresses, unknown interests and statuses, malformed or
+    // self-pointing referral codes, so a row written by hand cannot break the ranking query.
+    expect(sqlText).toContain('CONSTRAINT "early_access_signups_email_key" UNIQUE("email")');
+    expect(sqlText).toContain('CONSTRAINT "early_access_signups_referral_code_key" UNIQUE("referral_code")');
+    expect(sqlText).toContain('CONSTRAINT "early_access_signups_interest_check"');
+    expect(sqlText).toContain('CONSTRAINT "early_access_signups_status_check"');
+    expect(sqlText).toContain('CONSTRAINT "early_access_signups_no_self_referral_check"');
+    expect(sqlText).toContain('FOREIGN KEY ("referred_by_code") REFERENCES "public"."early_access_signups"("referral_code") ON DELETE set null');
+    // Additive only: this migration must never drop or rewrite anything that already exists.
+    const statements = sqlText
+      .slice(sqlText.indexOf('CREATE TABLE "early_access_signups"'))
+      .split('--> statement-breakpoint')
+      .map((statement) => statement.trim())
+      .filter((statement) => statement !== '');
+    expect(statements.length).toBeGreaterThanOrEqual(3);
+    for (const statement of statements) {
+      expect(statement, 'early-access migration must only create things').toMatch(
+        /^(CREATE TABLE|CREATE INDEX|ALTER TABLE "early_access_signups" ADD CONSTRAINT)\b/,
+      );
+    }
   });
 
   it('makes email uniqueness case-insensitive', () => {
