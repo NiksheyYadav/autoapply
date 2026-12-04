@@ -176,6 +176,27 @@ Request:
 ```
 `enabled` is optional: a new source starts enabled, an existing one keeps its state. Returns the source, `201` when created and `200` when updated. `400` for an unknown provider, a token outside the charset, or a blank or over-long name. `409 CONFLICT` if another board of the same provider already uses the company name (postings are retired per provider and company, so two such boards would retire each other's postings).
 
+## Early access (auth-service, public, no token)
+The waitlist behind `/early-access`. Neither route needs an account and neither is a way into the product: it only records an address and says where it stands in line. Both answer `Cache-Control: no-store`. Rate limits are per address and separate for the two routes (`EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX`, `EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX`, `EARLY_ACCESS_RATE_LIMIT_WINDOW`; `429` when exceeded). Atlas has no email provider, so **nothing is sent** to the address.
+
+### POST /v1/auth/early-access
+Request (strict: any other key is a `400`):
+```json
+{ "email": "a@example.com", "interest": "job_seeker", "consent": true, "ref": "K7M2QX9A" }
+```
+`interest` is `job_seeker`, `student`, `university` or `other`. `consent` must be literally `true`. `ref` is optional, and a code that is malformed or that nobody holds is ignored, not reported. `website` is a honeypot the page never shows: if it is filled in, the answer looks like a success and nothing is stored. A body that is not JSON is `415`, one over the size limit `413`.
+
+Response `200`, the same shape for a new address and one already on the list:
+```json
+{ "code": "K7M2QX9A", "status": "waiting", "position": 12, "total_waiting": 340, "referral_count": 0, "referral_bonus_days": 0 }
+```
+`status` is `waiting`, `invited` or `joined`; `position` is `null` unless `waiting`. Re-submitting an address returns that address's own row unchanged (referrer, answer and place never move), which is what makes it idempotent. The trade-off: because Atlas cannot yet verify who owns an address, anyone who submits an address sees that address's place and share code (never the address itself).
+
+### GET /v1/auth/early-access/{code}
+The same body for a person's code. `404` for a code that is unknown and for one that is not shaped like a code (8 characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ`, case-insensitive), with the same answer for both.
+
+Position rule, computed in SQL: only `waiting` rows are in line; a row's rank time is its `created_at` minus one day per person who joined with its code (at most 10 days, `MAX_REFERRAL_BONUS_DAYS`); earlier rank time is earlier in line, ties by `created_at` then `signup_id`.
+
 ## Validation rules
 - Use Pydantic / Zod schemas at all boundaries.
 - Reject invalid connector payloads early.
