@@ -19,6 +19,7 @@ import {
   referralLink,
   storeCode,
 } from '@/lib/early-access';
+import { REFERRAL_CREDIT_ENABLED } from '@/lib/early-access-contract';
 import { fetchEarlyAccessStanding, requestEarlyAccess } from '@/lib/services/early-access';
 
 /** Storage can throw just by being touched (blocked cookies, some private windows). */
@@ -100,7 +101,9 @@ export function EarlyAccessForm() {
       <p className="mb-6 font-[var(--font-mono)] text-xs uppercase tracking-[0.18em] text-[var(--color-accent)]">
         Beta · early access
       </p>
-      {ref !== null ? <p className="mb-5 text-sm text-[var(--color-progress)]">{COPY.referredNote}</p> : null}
+      {REFERRAL_CREDIT_ENABLED && ref !== null ? (
+        <p className="mb-5 text-sm text-[var(--color-progress)]">{COPY.referredNote}</p>
+      ) : null}
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <div>
           <Label htmlFor="ea-email">Email</Label>
@@ -161,6 +164,13 @@ export function EarlyAccessForm() {
             .
           </span>
         </label>
+        <p className="-mt-2 text-xs leading-relaxed text-[var(--color-ink-faint)]">
+          By joining you also accept the{' '}
+          <Link href="/terms" className="text-[var(--color-accent)] underline-offset-2 hover:underline">
+            Terms
+          </Link>
+          .
+        </p>
 
         {error ? (
           <p role="alert" className="text-sm text-[var(--color-serious)]">
@@ -221,7 +231,7 @@ function StandingView({ standing }: { standing: EarlyAccessStanding }) {
           </Button>
         ) : null}
 
-        {standing.status === 'waiting' && link !== '' ? (
+        {REFERRAL_CREDIT_ENABLED && standing.status === 'waiting' && link !== '' ? (
           <div>
             <h2 className="text-sm font-medium text-[var(--color-ink)]">{COPY.shareTitle}</h2>
             <p className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink-soft)]">{COPY.shareNote}</p>

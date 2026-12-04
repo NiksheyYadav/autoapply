@@ -195,7 +195,7 @@ Response `200`, the same shape for a new address and one already on the list:
 ### GET /v1/auth/early-access/{code}
 The same body for a person's code. `404` for a code that is unknown and for one that is not shaped like a code (8 characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ`, case-insensitive), with the same answer for both.
 
-Position rule, computed in SQL: only `waiting` rows are in line; a row's rank time is its `created_at` minus one day per person who joined with its code (at most 10 days, `MAX_REFERRAL_BONUS_DAYS`); earlier rank time is earlier in line, ties by `created_at` then `signup_id`.
+Position rule, computed in SQL: only `waiting` rows are in line; a row's rank time is its `created_at`, so the line is strictly by sign-up time, ties by `signup_id`. (Referral credit, one day per person who joined with a code up to `MAX_REFERRAL_BONUS_DAYS`, exists behind `REFERRAL_CREDIT_ENABLED`, which is off for launch; while it is off `referral_bonus_days` is always `0`. `referral_count` still counts.)
 
 ## Validation rules
 - Use Pydantic / Zod schemas at all boundaries.

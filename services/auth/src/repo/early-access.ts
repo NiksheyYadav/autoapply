@@ -5,6 +5,7 @@ import {
   REFERRAL_CODE_ALPHABET,
   REFERRAL_CODE_LENGTH,
   REFERRAL_CODE_PATTERN,
+  REFERRAL_CREDIT_ENABLED,
   type EarlyAccessInterest,
   type EarlyAccessStanding,
 } from '@atlas/types';
@@ -102,13 +103,17 @@ interface StandingRow {
  * The rule, entirely in SQL so it is one consistent snapshot:
  *   - only `waiting` rows are in the line;
  *   - a row's rank time is its created_at minus one day per referral it has earned, at most
- *     MAX_REFERRAL_BONUS_DAYS days (a referral is any row whose referred_by_code is its code);
+ *     MAX_REFERRAL_BONUS_DAYS days (a referral is any row whose referred_by_code is its code) ... but
+ *     only while REFERRAL_CREDIT_ENABLED is on. It is off for launch, so the cap below is 0, every
+ *     rank time is created_at, and the line is strictly by sign-up time. Referrals are still counted;
+ *     they just earn no days, so creating addresses cannot move anyone up;
  *   - position is 1 + the number of waiting rows with an earlier rank time, ties broken by
  *     created_at and then signup_id, so positions are unique and stable;
  *   - anyone not waiting (invited, joined) has no position.
  * The counts come back as ::int because Postgres count() is a bigint, which postgres.js returns as text.
  */
 export async function findStanding(sql: postgres.Sql, code: string): Promise<EarlyAccessStanding | null> {
+  const bonusCap = REFERRAL_CREDIT_ENABLED ? MAX_REFERRAL_BONUS_DAYS : 0;
   const rows = await sql<StandingRow[]>`
     WITH referrals AS (
       SELECT referred_by_code AS code, count(*)::int AS n
@@ -118,7 +123,7 @@ export async function findStanding(sql: postgres.Sql, code: string): Promise<Ear
     ), ranked AS (
       SELECT s.signup_id, s.referral_code, s.status, s.created_at,
              coalesce(r.n, 0) AS referral_count,
-             s.created_at - make_interval(days => least(coalesce(r.n, 0), ${MAX_REFERRAL_BONUS_DAYS}::int)) AS rank_at
+             s.created_at - make_interval(days => least(coalesce(r.n, 0), ${bonusCap}::int)) AS rank_at
         FROM early_access_signups s
         LEFT JOIN referrals r ON r.code = s.referral_code
     ), waiting AS (
@@ -127,7 +132,7 @@ export async function findStanding(sql: postgres.Sql, code: string): Promise<Ear
     SELECT me.referral_code AS code,
            me.status,
            me.referral_count,
-           least(me.referral_count, ${MAX_REFERRAL_BONUS_DAYS}::int) AS referral_bonus_days,
+           least(me.referral_count, ${bonusCap}::int) AS referral_bonus_days,
            CASE WHEN me.status = 'waiting' THEN
              1 + (SELECT count(*)::int FROM waiting w
                    WHERE (w.rank_at, w.created_at, w.signup_id) < (me.rank_at, me.created_at, me.signup_id))

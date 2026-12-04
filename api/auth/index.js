@@ -68575,6 +68575,7 @@ var REFERRAL_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
 var REFERRAL_CODE_LENGTH = 8;
 var REFERRAL_CODE_PATTERN = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/;
 var MAX_REFERRAL_BONUS_DAYS = 10;
+var REFERRAL_CREDIT_ENABLED = false;
 var EARLY_ACCESS_EMAIL_MAX_LENGTH = 254;
 var earlyAccessSignupRequestSchema = external_exports.object({
   // Trimmed and lower-cased before validation: the table stores one row per lower-cased
@@ -82259,6 +82260,7 @@ async function signUpForEarlyAccess(sql3, input2) {
   throw new Error("could not allocate an early-access referral code");
 }
 async function findStanding(sql3, code) {
+  const bonusCap = REFERRAL_CREDIT_ENABLED ? MAX_REFERRAL_BONUS_DAYS : 0;
   const rows = await sql3`
     WITH referrals AS (
       SELECT referred_by_code AS code, count(*)::int AS n
@@ -82268,7 +82270,7 @@ async function findStanding(sql3, code) {
     ), ranked AS (
       SELECT s.signup_id, s.referral_code, s.status, s.created_at,
              coalesce(r.n, 0) AS referral_count,
-             s.created_at - make_interval(days => least(coalesce(r.n, 0), ${MAX_REFERRAL_BONUS_DAYS}::int)) AS rank_at
+             s.created_at - make_interval(days => least(coalesce(r.n, 0), ${bonusCap}::int)) AS rank_at
         FROM early_access_signups s
         LEFT JOIN referrals r ON r.code = s.referral_code
     ), waiting AS (
@@ -82277,7 +82279,7 @@ async function findStanding(sql3, code) {
     SELECT me.referral_code AS code,
            me.status,
            me.referral_count,
-           least(me.referral_count, ${MAX_REFERRAL_BONUS_DAYS}::int) AS referral_bonus_days,
+           least(me.referral_count, ${bonusCap}::int) AS referral_bonus_days,
            CASE WHEN me.status = 'waiting' THEN
              1 + (SELECT count(*)::int FROM waiting w
                    WHERE (w.rank_at, w.created_at, w.signup_id) < (me.rank_at, me.created_at, me.signup_id))
@@ -82949,12 +82951,12 @@ var authServiceEnvSchema = external_exports.object({
   /**
    * Budgets for the public early-access routes, per client address per window. Like the privacy
    * budgets they replace the general RATE_LIMIT_* budget on those routes, and the counters live
-   * in each function instance's memory. Sign-ups are the scarcer one: a person needs one, so ten
-   * an hour leaves room for a shared campus address while stopping a script. Raise them if many
-   * real people sit behind one address.
+   * in each function instance's memory. Sign-ups are the scarcer one: a person needs one, so thirty
+   * an hour leaves room for a shared campus address (the audience is students) while still stopping
+   * a script. Raise them if many more real people sit behind one address.
    */
-  EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX: external_exports.coerce.number().int().min(1).default(10),
-  EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX: external_exports.coerce.number().int().min(1).default(60),
+  EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX: external_exports.coerce.number().int().min(1).default(30),
+  EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX: external_exports.coerce.number().int().min(1).default(120),
   EARLY_ACCESS_RATE_LIMIT_WINDOW: rateLimitWindowSchema.default("1 hour")
 });
 function loadAuthServiceEnv(source = process.env) {

@@ -220,13 +220,14 @@ describe('early-access rate limits', () => {
     expect(lookups).toEqual([404, 404, 404, 429]);
   });
 
-  it('uses a conservative default sign-up budget', () => {
+  it('uses the documented default budgets for a small public launch', () => {
     const env = loadAuthServiceEnv({
       DATABASE_URL: UNREACHABLE_DATABASE_URL,
       PORT: '4001',
       SUPABASE_URL: 'https://test-project.supabase.co',
     });
-    expect(env.EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX).toBeLessThanOrEqual(20);
+    expect(env.EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX).toBe(30);
+    expect(env.EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX).toBe(120);
     expect(env.EARLY_ACCESS_RATE_LIMIT_WINDOW).toBe('1 hour');
   });
 });

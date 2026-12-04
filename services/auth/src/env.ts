@@ -32,12 +32,12 @@ export const authServiceEnvSchema = z.object({
   /**
    * Budgets for the public early-access routes, per client address per window. Like the privacy
    * budgets they replace the general RATE_LIMIT_* budget on those routes, and the counters live
-   * in each function instance's memory. Sign-ups are the scarcer one: a person needs one, so ten
-   * an hour leaves room for a shared campus address while stopping a script. Raise them if many
-   * real people sit behind one address.
+   * in each function instance's memory. Sign-ups are the scarcer one: a person needs one, so thirty
+   * an hour leaves room for a shared campus address (the audience is students) while still stopping
+   * a script. Raise them if many more real people sit behind one address.
    */
-  EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
-  EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
+  EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(30),
+  EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(120),
   EARLY_ACCESS_RATE_LIMIT_WINDOW: rateLimitWindowSchema.default('1 hour'),
 });
 

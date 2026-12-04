@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { schema } from '@atlas/db';
-import { earlyAccessStandingSchema, MAX_REFERRAL_BONUS_DAYS, REFERRAL_CODE_PATTERN } from '@atlas/types';
+import {
+  earlyAccessStandingSchema,
+  MAX_REFERRAL_BONUS_DAYS,
+  REFERRAL_CODE_PATTERN,
+  REFERRAL_CREDIT_ENABLED,
+} from '@atlas/types';
 import { newReferralCode } from '../src/repo/early-access.js';
 import { createHarness, testDatabaseUrl, type Harness } from './privacy-support.js';
 
@@ -171,7 +176,8 @@ describe.skipIf(!testDatabaseUrl)('early-access waitlist, against Postgres', () 
       await signUp(address(), { ref: String(referrer.body.code).toLowerCase() });
       await signUp(address(), { ref: `  ${referrer.body.code}  ` });
       const standing = (await standingOf(referrer.body.code)).body;
-      expect(standing).toMatchObject({ referral_count: 3, referral_bonus_days: 3 });
+      // Referrals are always counted; they earn days only while REFERRAL_CREDIT_ENABLED is on (off for launch).
+      expect(standing).toMatchObject({ referral_count: 3, referral_bonus_days: REFERRAL_CREDIT_ENABLED ? 3 : 0 });
     });
 
     it('ignores a code nobody holds, or one that is not a code, without telling the caller', async () => {
@@ -198,6 +204,11 @@ describe.skipIf(!testDatabaseUrl)('early-access waitlist, against Postgres', () 
     });
   });
 
+  // The credit rules run only while referral credit is switched on; it is off for launch (see
+  // REFERRAL_CREDIT_ENABLED in @atlas/types), where the test below pins the strict sign-up-time line instead.
+  const itCredit = REFERRAL_CREDIT_ENABLED ? it : it.skip;
+  const itNoCredit = REFERRAL_CREDIT_ENABLED ? it.skip : it;
+
   describe('the line: position and referral credit, computed in SQL', () => {
     it('orders people by when they joined, one place apart', async () => {
       const T0 = Date.parse('1999-01-01T00:00:00Z');
@@ -212,7 +223,23 @@ describe.skipIf(!testDatabaseUrl)('early-access waitlist, against Postgres', () 
       expect(places[3]! - places[2]!).toBe(1);
     });
 
-    it('moves a person up one day of queue per referral', async () => {
+    itNoCredit('keeps the line strictly by sign-up time: referrals move nobody, so addresses cannot be made to jump it', async () => {
+      const T0 = Date.parse('1999-02-15T00:00:00Z');
+      const a = await placed('nocredit', T0);
+      const b = await placed('nocredit', T0 + 1.5 * DAY);
+      const c = await placed('nocredit', T0 + 2 * DAY);
+      const before = { a: await position(a.code), b: await position(b.code), c: await position(c.code) };
+
+      // Five people join through b's link.
+      for (let n = 0; n < 5; n += 1) await signUp(address(), { ref: b.code });
+
+      const after = { a: await position(a.code), b: await position(b.code), c: await position(c.code) };
+      expect(after).toEqual(before);
+      // They are counted, and earn nothing.
+      expect((await standingOf(b.code)).body).toMatchObject({ referral_count: 5, referral_bonus_days: 0 });
+    });
+
+    itCredit('moves a person up one day of queue per referral', async () => {
       const T0 = Date.parse('1999-02-01T00:00:00Z');
       const a = await placed('credit', T0);
       const b = await placed('credit', T0 + 1.5 * DAY);
@@ -231,7 +258,7 @@ describe.skipIf(!testDatabaseUrl)('early-access waitlist, against Postgres', () 
       expect((await standingOf(b.code)).body).toMatchObject({ referral_count: 2, referral_bonus_days: 2 });
     });
 
-    it(`stops crediting after ${MAX_REFERRAL_BONUS_DAYS} referrals`, async () => {
+    itCredit(`stops crediting after ${MAX_REFERRAL_BONUS_DAYS} referrals`, async () => {
       const T1 = Date.parse('1998-01-01T00:00:00Z');
       const g = await placed('cap', T1 + 30 * DAY);
       const h19 = await placed('cap', T1 + 19 * DAY);

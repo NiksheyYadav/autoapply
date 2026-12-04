@@ -10,7 +10,7 @@ export const SITE_DESCRIPTION =
   'Project Atlas is a multi-tenant AI job automation platform for individuals, universities and colleges, and enterprises.';
 
 /** Routes that are public and meant to be indexed. */
-export const PUBLIC_PATHS = ['/', '/privacy', '/early-access'] as const;
+export const PUBLIC_PATHS = ['/', '/privacy', '/terms', '/early-access'] as const;
 
 export const LLMS_TXT = `# ${SITE_NAME}
 
@@ -35,6 +35,7 @@ export const LLMS_TXT = `# ${SITE_NAME}
 - [Home](${siteUrl().origin}/)
 - [Early access](${siteUrl().origin}/early-access)
 - [Privacy](${siteUrl().origin}/privacy)
+- [Terms](${siteUrl().origin}/terms)
 `;
 
 export function softwareApplicationJsonLd(origin: string) {

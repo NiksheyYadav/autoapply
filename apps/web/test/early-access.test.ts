@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import {
   EARLY_ACCESS_EMAIL_MAX_LENGTH as SHARED_EMAIL_MAX_LENGTH,
   MAX_REFERRAL_BONUS_DAYS as SHARED_MAX_BONUS_DAYS,
+  REFERRAL_CREDIT_ENABLED as SHARED_REFERRAL_CREDIT_ENABLED,
   REFERRAL_CODE_ALPHABET,
   REFERRAL_CODE_LENGTH,
   REFERRAL_CODE_PATTERN as SHARED_CODE_PATTERN,
@@ -15,6 +16,7 @@ import {
   EARLY_ACCESS_EMAIL_MAX_LENGTH,
   MAX_REFERRAL_BONUS_DAYS,
   REFERRAL_CODE_PATTERN,
+  REFERRAL_CREDIT_ENABLED,
   earlyAccessStandingSchema,
 } from '../src/lib/early-access-contract';
 import {
@@ -400,6 +402,7 @@ describe('public pages', () => {
 describe('the web copy of the shared contract', () => {
   it('has the same constants as packages/types', () => {
     expect(MAX_REFERRAL_BONUS_DAYS).toBe(SHARED_MAX_BONUS_DAYS);
+    expect(REFERRAL_CREDIT_ENABLED).toBe(SHARED_REFERRAL_CREDIT_ENABLED);
     expect(EARLY_ACCESS_EMAIL_MAX_LENGTH).toBe(SHARED_EMAIL_MAX_LENGTH);
     expect(REFERRAL_CODE_PATTERN.source).toBe(SHARED_CODE_PATTERN.source);
     expect(REFERRAL_CODE_PATTERN.flags).toBe(SHARED_CODE_PATTERN.flags);

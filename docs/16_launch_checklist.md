@@ -99,7 +99,7 @@ Environment variables (set per project; never commit values):
 | `APPLICATIONS_AUTO_MODE_ENABLED` | applications | leave **unset** |
 | `OUTREACH_DELIVERY_ENABLED` | outreach | leave **unset** |
 | `NEXT_PUBLIC_EARLY_ACCESS_MODE` | web | optional; `waitlist` points the landing buttons at `/early-access`, anything else (or unset) leaves the landing page as it was. Read at **build** time, so changing it needs a redeploy of the web project (section 8) |
-| `EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX`, `EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX`, `EARLY_ACCESS_RATE_LIMIT_WINDOW` | auth, optional | per-address limits on the two public waitlist routes (defaults 10 and 60 per hour). Raise them if a campus or office shares one address |
+| `EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX`, `EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX`, `EARLY_ACCESS_RATE_LIMIT_WINDOW` | auth, optional | per-address limits on the two public waitlist routes (defaults 30 and 120 per hour). Raise them if a campus or office shares one address |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL` | web, admin | publishable key only. The admin (university staff) console needs the same three plus `NEXT_PUBLIC_API_BASE_URL`, and its origin must be in `CORS_ORIGINS` |
 | `NEXT_PUBLIC_API_BASE_URL` (single project) **or** `NEXT_PUBLIC_<SERVICE>_SERVICE_URL` (per service) | web, admin | |
 
@@ -262,33 +262,29 @@ cannot work until the table exists (step 1).
    against that database.
 4. Update `/privacy` (section 5), then set `NEXT_PUBLIC_EARLY_ACCESS_MODE=waitlist` on the **web** project and redeploy it. To go back,
    remove the variable and redeploy. `/register` and `/login` work in both modes, so existing users and anyone with the link can still sign up.
-5. Join the list yourself through the page, with a throwaway address, and check the position, the copy button and that reloading the page shows the same place.
+5. Join the list yourself through the page, with a throwaway address, and check the position and that reloading the page shows the same place. (There is no share link while referral credit is off.)
 
 ### Inviting people (there is no email provider)
 
 Atlas sends nothing. You write to the people you invite from your own mailbox, and you mark them invited **at the moment you send**: the
 page tells an invited person to watch their inbox, so marking someone invited without writing to them makes it untrue.
 
-The line in the order the page shows it (the same rule as the app), next 50:
+The line in the order the page shows it, next 50. At launch the line is strictly by sign-up time (`REFERRAL_CREDIT_ENABLED` in
+`packages/types/src/early-access.ts` is `false`, so referrals earn no days), which keeps this query simple:
 ```sql
-with referrals as (
-  select referred_by_code as code, count(*)::int as n
-    from public.early_access_signups where referred_by_code is not null group by 1
-), line as (
-  select s.signup_id, s.email, s.interest, s.created_at,
-         s.created_at - make_interval(days => least(coalesce(r.n, 0), 10)) as rank_at
+with line as (
+  select s.signup_id, s.email, s.interest, s.created_at
     from public.early_access_signups s
-    left join referrals r on r.code = s.referral_code
    where s.status = 'waiting'
-   order by rank_at, s.created_at, s.signup_id
+   order by s.created_at, s.signup_id
    limit 50
 )
 select * from line;            -- look first; then to invite exactly these:
 -- update public.early_access_signups e set status = 'invited', invited_at = now()
 --   from line where e.signup_id = line.signup_id returning e.email;
 ```
-(To run the `update`, put it after the `with` list in place of the final `select`.) Addresses are not verified, so anyone can add an address and
-referrals can be made up; if that worries you, invite by `created_at` alone and ignore the referral credit, or look at `interest` first.
+(To run the `update`, put it after the `with` list in place of the final `select`.) Addresses are not verified, so anyone can add an address someone else owns; look at `interest` and the address before you write to it.
+If you later turn referral credit on, the order query must include it again (see `findStanding` in `services/auth/src/repo/early-access.ts`).
 When the person creates an account, their row turns `joined` and they leave the line, if you applied `invite-gate.sql`
 (below); otherwise mark them yourself.
 
@@ -317,4 +313,4 @@ would rather not make it. After step 3, and only then, the product is invite-onl
   People they referred keep their place (their `referred_by_code` becomes empty); the referrer's count drops by the deleted person.
 - Decide how long you keep the list after launch, tell people in `/privacy`, and delete what you no longer need.
 - The two routes are limited per address, in memory per function instance (section 7). A shared campus or office address can hit the sign-up
-  limit of 10 per hour; raise `EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX` if you launch to one.
+  limit of 30 per hour; raise `EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX` if you launch to one.

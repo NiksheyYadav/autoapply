@@ -28,6 +28,15 @@ export const REFERRAL_CODE_PATTERN = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/;
  */
 export const MAX_REFERRAL_BONUS_DAYS = 10;
 
+/**
+ * Whether referrals move anyone up the line. Off for launch: the line is strictly by sign-up time,
+ * so nobody can jump it by creating addresses. Referrals are still recorded and counted. Turning
+ * this on is one change here and one in the web copy of the contract
+ * (apps/web/src/lib/early-access-contract.ts, which a test keeps equal); the SQL that ranks the
+ * list, the share link on the page and the credit tests all follow it.
+ */
+export const REFERRAL_CREDIT_ENABLED = false;
+
 /** RFC 5321 caps an address at 254 characters; nothing longer is a real mailbox. */
 export const EARLY_ACCESS_EMAIL_MAX_LENGTH = 254;
 

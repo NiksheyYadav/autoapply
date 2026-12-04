@@ -20,6 +20,9 @@ export const REFERRAL_CODE_PATTERN = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/;
 /** The most queue credit one person can earn, in days. Also the cap in the SQL that ranks the list. */
 export const MAX_REFERRAL_BONUS_DAYS = 10;
 
+/** Whether referrals move anyone up the line. Off for launch; mirrors `@atlas/types` (a test keeps them equal). */
+export const REFERRAL_CREDIT_ENABLED = false;
+
 /** RFC 5321 caps an address at 254 characters. */
 export const EARLY_ACCESS_EMAIL_MAX_LENGTH = 254;
 
