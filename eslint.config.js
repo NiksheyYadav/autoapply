@@ -14,6 +14,9 @@ export default tseslint.config(
       // esbuild-bundled Vercel function output (scripts/bundle-backend.mjs)
       // — vendored build artifact, not hand-written source.
       'api/**',
+      // The launch video (marketing/launch-video) is standalone browser + Node tooling, not part of
+      // the TypeScript monorepo: its scripts use browser globals and CommonJS on purpose.
+      'marketing/**',
     ],
   },
   eslint.configs.recommended,
