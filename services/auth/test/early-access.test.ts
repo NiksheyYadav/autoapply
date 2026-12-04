@@ -93,24 +93,27 @@ describe.skipIf(!testDatabaseUrl)('early-access waitlist, against Postgres', () 
     });
 
     it('stores the address lower-cased and trimmed, and treats case and padding as the same person', async () => {
-      const plain = address('Case');
-      const first = await signUp(`  ${plain.toUpperCase()}  `);
-      const second = await signUp(plain);
+      const stored = address('case');
+      const first = await signUp(`  ${stored.toUpperCase()}  `);
+      const second = await signUp(stored);
       expect(first.status).toBe(200);
       expect(second.body.code).toBe(first.body.code);
-      const row = await rowOf(plain);
+      const row = await rowOf(stored);
       expect(row?.referral_code).toBe(first.body.code);
-      const [{ n }] = await h.handle.sql<{ n: number }[]>`SELECT count(*)::int AS n FROM early_access_signups WHERE email = ${plain}`;
+      const [{ n }] = await h.handle.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM early_access_signups WHERE lower(email) = ${stored}`;
       expect(n).toBe(1);
     });
 
     it('records the consent time and nothing the client could have chosen', async () => {
       const email = address();
       await signUp(email);
-      const [row] = await h.handle.sql<{ consented_at: Date | null; status: string; invited_at: Date | null }[]>`
-        SELECT consented_at, status, invited_at FROM early_access_signups WHERE email = ${email}`;
-      expect(row?.consented_at).toBeInstanceOf(Date);
-      expect(Date.now() - row!.consented_at!.getTime()).toBeLessThan(60_000);
+      const [row] = await h.handle.sql<{ age_seconds: number | null; status: string; invited_at: string | null }[]>`
+        SELECT extract(epoch FROM now() - consented_at)::float AS age_seconds, status, invited_at
+          FROM early_access_signups WHERE email = ${email}`;
+      expect(row?.age_seconds).not.toBeNull();
+      expect(row!.age_seconds!).toBeGreaterThanOrEqual(0);
+      expect(row!.age_seconds!).toBeLessThan(60);
       expect(row).toMatchObject({ status: 'waiting', invited_at: null });
     });
   });
@@ -156,7 +159,7 @@ describe.skipIf(!testDatabaseUrl)('early-access waitlist, against Postgres', () 
       expect(results.every((result) => result.status === 200)).toBe(true);
       expect(new Set(results.map((result) => result.body.code)).size).toBe(25);
       const [{ n }] = await h.handle.sql<{ n: number }[]>`
-        SELECT count(*)::int AS n FROM early_access_signups WHERE email = ANY (${h.handle.sql.array(emails)})`;
+        SELECT count(*)::int AS n FROM early_access_signups WHERE email = ANY (${emails}::text[])`;
       expect(n).toBe(25);
     });
   });
@@ -179,14 +182,10 @@ describe.skipIf(!testDatabaseUrl)('early-access waitlist, against Postgres', () 
         expect(result.status).toBe(200);
         expect(Object.keys(result.body).sort()).toEqual(Object.keys(plain.body).sort());
       }
-      const [{ n }] = await h.handle.sql<{ n: number }[]>`
-        SELECT count(*)::int AS n FROM early_access_signups WHERE email LIKE ${`%@${domain}`} AND referred_by_code IS NOT NULL`;
-      // Only the referral rows made by other tests in this file carry a referrer: these two do not.
       const unheldRow = await h.handle.sql`SELECT referred_by_code FROM early_access_signups WHERE referral_code = ${unheld.body.code}`;
       const garbageRow = await h.handle.sql`SELECT referred_by_code FROM early_access_signups WHERE referral_code = ${garbage.body.code}`;
       expect(unheldRow[0]?.referred_by_code).toBeNull();
       expect(garbageRow[0]?.referred_by_code).toBeNull();
-      expect(n).toBeGreaterThanOrEqual(0);
     });
 
     it('does not let a person refer themselves', async () => {
