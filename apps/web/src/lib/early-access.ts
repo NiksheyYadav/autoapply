@@ -1,11 +1,6 @@
-import {
-  EARLY_ACCESS_EMAIL_MAX_LENGTH,
-  MAX_REFERRAL_BONUS_DAYS,
-  REFERRAL_CODE_PATTERN,
-  type EarlyAccessInterest,
-  type EarlyAccessStanding,
-} from '@atlas/types';
+import type { EarlyAccessInterest, EarlyAccessStanding } from '@atlas/types';
 import { ApiError } from './api';
+import { EARLY_ACCESS_EMAIL_MAX_LENGTH, MAX_REFERRAL_BONUS_DAYS, REFERRAL_CODE_PATTERN } from './early-access-contract';
 
 /**
  * Pure logic behind the /early-access page, kept out of the component so it can be tested with

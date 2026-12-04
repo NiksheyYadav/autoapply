@@ -1,6 +1,22 @@
-import type { EarlyAccessStanding } from '@atlas/types';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import {
+  EARLY_ACCESS_EMAIL_MAX_LENGTH as SHARED_EMAIL_MAX_LENGTH,
+  MAX_REFERRAL_BONUS_DAYS as SHARED_MAX_BONUS_DAYS,
+  REFERRAL_CODE_ALPHABET,
+  REFERRAL_CODE_LENGTH,
+  REFERRAL_CODE_PATTERN as SHARED_CODE_PATTERN,
+  earlyAccessStandingSchema as sharedStandingSchema,
+  type EarlyAccessStanding,
+} from '@atlas/types';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/lib/api';
+import {
+  EARLY_ACCESS_EMAIL_MAX_LENGTH,
+  MAX_REFERRAL_BONUS_DAYS,
+  REFERRAL_CODE_PATTERN,
+  earlyAccessStandingSchema,
+} from '../src/lib/early-access-contract';
 import {
   EARLY_ACCESS_COPY,
   EARLY_ACCESS_STORAGE_KEY,
@@ -378,5 +394,105 @@ describe('public pages', () => {
   it('lists the early-access page for the sitemap and llms.txt', () => {
     expect(PUBLIC_PATHS).toContain('/early-access');
     expect(LLMS_TXT).toContain('/early-access');
+  });
+});
+
+describe('the web copy of the shared contract', () => {
+  it('has the same constants as packages/types', () => {
+    expect(MAX_REFERRAL_BONUS_DAYS).toBe(SHARED_MAX_BONUS_DAYS);
+    expect(EARLY_ACCESS_EMAIL_MAX_LENGTH).toBe(SHARED_EMAIL_MAX_LENGTH);
+    expect(REFERRAL_CODE_PATTERN.source).toBe(SHARED_CODE_PATTERN.source);
+    expect(REFERRAL_CODE_PATTERN.flags).toBe(SHARED_CODE_PATTERN.flags);
+  });
+
+  it('accepts exactly the codes the shared alphabet and length allow', () => {
+    const goodCode = REFERRAL_CODE_ALPHABET.slice(0, REFERRAL_CODE_LENGTH);
+    expect(REFERRAL_CODE_PATTERN.test(goodCode)).toBe(true);
+    for (const char of REFERRAL_CODE_ALPHABET) {
+      expect(REFERRAL_CODE_PATTERN.test(char.repeat(REFERRAL_CODE_LENGTH)), char).toBe(true);
+    }
+    for (const char of '01OILUabcdefghijklmnopqrstuvwxyz -_') {
+      expect(REFERRAL_CODE_PATTERN.test(char.repeat(REFERRAL_CODE_LENGTH)), JSON.stringify(char)).toBe(false);
+    }
+    expect(REFERRAL_CODE_PATTERN.test(goodCode.slice(1))).toBe(false);
+    expect(REFERRAL_CODE_PATTERN.test(`${goodCode}2`)).toBe(false);
+  });
+
+  it('accepts and refuses the same standings as the shared schema', () => {
+    const cases: unknown[] = [
+      standing(),
+      standing({ status: 'invited', position: null }),
+      standing({ status: 'joined', position: null }),
+      standing({ position: null }),
+      standing({ referral_count: 25, referral_bonus_days: 10 }),
+      standing({ referral_bonus_days: 11 }),
+      standing({ position: 0 }),
+      standing({ position: 1.5 }),
+      standing({ total_waiting: -1 }),
+      standing({ referral_count: -1 }),
+      standing({ code: 'short' }),
+      standing({ code: 'K7M2QX90' }),
+      standing({ status: 'banned' as never }),
+      { ...standing(), position: undefined },
+      { ...standing(), extra: 'kept or stripped, never an error' },
+      { code: CODE },
+      null,
+      [],
+      'x',
+      42,
+    ];
+    for (const value of cases) {
+      const web = earlyAccessStandingSchema.safeParse(value);
+      const shared = sharedStandingSchema.safeParse(value);
+      expect(web.success, JSON.stringify(value)).toBe(shared.success);
+      if (web.success && shared.success) expect(web.data).toEqual(shared.data);
+    }
+  });
+});
+
+describe('web and admin import only types from @atlas/types', () => {
+  // `next build` (Turbopack) cannot resolve the `./x.js` specifiers in packages/types/src/index.ts, so a
+  // runtime import from that package type-checks and passes every test here and then fails the build.
+  function sourceFiles(dir: string): string[] {
+    const found: string[] = [];
+    for (const name of readdirSync(dir)) {
+      if (name === 'node_modules' || name === '.next') continue;
+      const path = `${dir}/${name}`;
+      if (statSync(path).isDirectory()) found.push(...sourceFiles(path));
+      else if (/\.(ts|tsx)$/.test(name)) found.push(path);
+    }
+    return found;
+  }
+
+  /** Value imports from the package: anything that is not `import type` and has a specifier without `type`. */
+  function runtimeImports(source: string): string[] {
+    const offenders: string[] = [];
+    for (const match of source.matchAll(/import\s+(type\s+)?([^;]*?)\s+from\s+['"]@atlas\/types['"]/g)) {
+      if (match[1] !== undefined) continue; // import type { ... }
+      const clause = match[2] ?? '';
+      const named = /^\{([\s\S]*)\}$/.exec(clause.trim());
+      const specifiers = named ? (named[1] ?? '').split(',').map((part) => part.trim()).filter(Boolean) : [clause];
+      for (const specifier of specifiers) {
+        if (!specifier.startsWith('type ')) offenders.push(specifier);
+      }
+    }
+    return offenders;
+  }
+
+  it('recognises a runtime import and lets type imports through', () => {
+    expect(runtimeImports("import { type A, B } from '@atlas/types';")).toEqual(['B']);
+    expect(runtimeImports("import * as t from '@atlas/types';")).toEqual(['* as t']);
+    expect(runtimeImports("import type { A, B } from '@atlas/types';")).toEqual([]);
+    expect(runtimeImports("import { type A, type B } from '@atlas/types';")).toEqual([]);
+    expect(runtimeImports("import type {\n  A,\n  B,\n} from '@atlas/types';\nimport { x } from './y';")).toEqual([]);
+    expect(runtimeImports("import { type A,\n  B } from '@atlas/types';")).toEqual(['B']);
+  });
+
+  it.each([['../src'], ['../../admin/src']])('finds no runtime import in %s', (relative) => {
+    const root = fileURLToPath(new URL(relative, import.meta.url));
+    const offenders = sourceFiles(root).flatMap((file) =>
+      runtimeImports(readFileSync(file, 'utf8')).map((specifier) => `${file.slice(root.length)}: ${specifier}`),
+    );
+    expect(offenders).toEqual([]);
   });
 });

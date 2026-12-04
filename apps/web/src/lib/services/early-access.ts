@@ -1,6 +1,7 @@
-import { earlyAccessStandingSchema, type EarlyAccessInterest, type EarlyAccessStanding } from '@atlas/types';
+import type { EarlyAccessInterest, EarlyAccessStanding } from '@atlas/types';
 import { ApiError, apiFetch } from '../api';
 import { SERVICE_URLS } from '../config';
+import { earlyAccessStandingSchema } from '../early-access-contract';
 
 /**
  * The public early-access routes of the auth service. No account, no token: these are the only
