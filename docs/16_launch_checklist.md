@@ -288,7 +288,9 @@ where `POST <origin>/v1/auth/early-access` with `{}` answers `400`. Environment 
 - `RESEND_API_KEY`: a Resend key that can send. A secret; create it in Resend, paste it into the host, nowhere else.
 - `EARLY_ACCESS_NOTIFY_FROM`: an address on a domain verified in Resend, e.g. `Atlas <hello@example.com>`.
 - `EARLY_ACCESS_NOTIFY_TO`: your inbox. Resend does not need a mailbox on the sending domain; replies go wherever you have set them up to go.
-- Optional `EARLY_ACCESS_NOTIFY_DAILY_CAP` (default 40 per UTC day) and `EARLY_ACCESS_NOTIFY_TIMEOUT_MS` (default 2500).
+- Optional `EARLY_ACCESS_NOTIFY_DAILY_CAP` (default 40 per UTC day; `0` turns only the sign-up emails off) and `EARLY_ACCESS_NOTIFY_TIMEOUT_MS` (default 2500).
+- The same three settings also switch on the contact form (below). Optional there: `CONTACT_DAILY_CAP` (default 20 per UTC day per function instance; `0` switches
+  the form off), `CONTACT_RATE_LIMIT_MAX` (default 5) and `CONTACT_RATE_LIMIT_WINDOW` (default `1 hour`) per visitor address.
 
 Then redeploy that project (an environment change needs a new deployment). What to expect:
 - One plain-text email per **new** address with its email, role, place in line and time. Joining twice, or a bot that fills the hidden field, sends
@@ -297,11 +299,24 @@ Then redeploy that project (an environment change needs a new deployment). What 
   cap a launch-day spike could use the day's allowance, including the mail you send yourself from the same account. After the cap you get one
   "daily email limit reached" email, and later sign-ups that day are still saved, just not emailed; the list in the database is always complete
   (query in "Inviting people" below). On a paid Resend plan raise the cap.
-- A failed email never fails or blocks a sign-up (it waits at most the timeout). The backend's runtime log shows `early-access sign-up email was not
-  accepted` with a `status`: `401` wrong key, `403` sender domain not verified, `422` sender or recipient not accepted, `429` quota. A
+- A failed email never fails or blocks a sign-up (it waits at most the timeout). The backend's runtime log shows `owner email was not
+  accepted` with a `kind` (`signup` or `contact`) and a `status`: `401` wrong key, `403` sender domain not verified, `422` sender or recipient not accepted, `429` quota. A
   half-set group, or an address that is not an email, turns the emails off and logs one start-up warning naming the setting (never its value).
 - Check it end to end: join with a throwaway address and see the email arrive. `/privacy` already says that notification emails are sent through
   Resend; keep that sentence true or take it out.
+
+**The contact form (`/contact`).** A visitor writes a name (optional), their email and a message; it arrives in your inbox as `Atlas contact: <name>`
+with the visitor as the reply-to, so **Reply in your mail app answers them directly**. Things to know:
+- It needs the same three settings. Without them the form answers `503` and the page tells the visitor it could not send and to use the address on
+  `/privacy` instead; it never pretends a message was sent.
+- Messages are **not stored anywhere** (no table). If an email fails, that message is gone: the visitor sees the error and still has their text.
+- The sending address (for example `hello@your-domain`) is only a sender. If it has no mailbox, do not publish it as somewhere to write to; the page
+  does not. The address on `/privacy` is the one visitors are told to use as a fallback.
+- The caps are in memory per function instance (there is no table to count in), so they bound the day's sending, not exactly. On the free Resend plan
+  (100 emails a day, sent and received together) keep `EARLY_ACCESS_NOTIFY_DAILY_CAP + CONTACT_DAILY_CAP` well under 100, or expect to be told
+  "limit reached" on a busy day.
+- The address a visitor types is not verified, and the email says so. Treat links and requests in a message the way you would from any stranger.
+- `/privacy` says contact messages go to your inbox through Resend and are not kept on the site; keep that true, or change the page.
 
 ### Inviting people (Atlas does not email the people who join)
 

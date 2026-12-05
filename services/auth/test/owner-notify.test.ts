@@ -4,13 +4,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadAuthServiceEnv } from '../src/env.js';
 import {
   capReachedEmail,
-  createEarlyAccessNotifier,
+  contactEmail,
+  createOwnerNotifier,
   notifierConfigFromEnv,
   signupEmail,
-  type EarlyAccessNotifier,
+  type ContactNotice,
   type EarlyAccessSignupNotice,
   type NotifierConfig,
-} from '../src/lib/early-access-notify.js';
+  type OwnerNotifier,
+} from '../src/lib/owner-notify.js';
 import { countSignedUpToday, newReferralCode } from '../src/repo/early-access.js';
 import { createHarness, testDatabaseUrl, type Harness } from './privacy-support.js';
 
@@ -34,7 +36,8 @@ const config: NotifierConfig = {
   apiKey: KEY,
   from: 'Atlas <hello@sender.example>',
   to: 'owner@inbox.example',
-  dailyCap: 3,
+  signupDailyCap: 3,
+  contactDailyCap: 2,
   timeoutMs: 250,
 };
 
@@ -57,7 +60,7 @@ function everythingLogged(logger: { warn: ReturnType<typeof vi.fn> }): string {
   return JSON.stringify(logger.warn.mock.calls);
 }
 
-describe('notifierConfigFromEnv: when the owner emails are on', () => {
+describe('notifierConfigFromEnv: when owner emails are on', () => {
   it('is off when nothing is set, without a warning', () => {
     const logger = fakeLogger();
     expect(notifierConfigFromEnv(loadAuthServiceEnv(baseEnv), logger)).toBeUndefined();
@@ -69,7 +72,8 @@ describe('notifierConfigFromEnv: when the owner emails are on', () => {
       apiKey: KEY,
       from: 'Atlas <hello@sender.example>',
       to: 'owner@inbox.example',
-      dailyCap: 40,
+      signupDailyCap: 40,
+      contactDailyCap: 20,
       timeoutMs: 2500,
     });
   });
@@ -113,17 +117,25 @@ describe('notifierConfigFromEnv: when the owner emails are on', () => {
     expect(notifierConfigFromEnv(env)?.from).toBe('hello@sender.example');
   });
 
-  it('a cap of 0 turns the notices off while keeping the keys', () => {
-    expect(notifierConfigFromEnv(loadAuthServiceEnv({ ...fullEnv, EARLY_ACCESS_NOTIFY_DAILY_CAP: '0' }))).toBeUndefined();
+  it('a sign-up cap of 0 keeps the emails on (the contact form still needs them) and turns only sign-up notices off', () => {
+    const config = notifierConfigFromEnv(loadAuthServiceEnv({ ...fullEnv, EARLY_ACCESS_NOTIFY_DAILY_CAP: '0' }));
+    expect(config).toMatchObject({ signupDailyCap: 0, contactDailyCap: 20 });
+  });
+
+  it('a contact cap of 0 switches the contact form off and leaves sign-up notices on', () => {
+    const config = notifierConfigFromEnv(loadAuthServiceEnv({ ...fullEnv, CONTACT_DAILY_CAP: '0' }));
+    expect(config).toMatchObject({ signupDailyCap: 40, contactDailyCap: 0 });
   });
 
   it('falls back to the defaults for a number that is not a number, rather than failing start-up', () => {
     const env = loadAuthServiceEnv({
       ...fullEnv,
       EARLY_ACCESS_NOTIFY_DAILY_CAP: 'lots',
+      CONTACT_DAILY_CAP: '-3',
       EARLY_ACCESS_NOTIFY_TIMEOUT_MS: '5',
     });
     expect(env.EARLY_ACCESS_NOTIFY_DAILY_CAP).toBe(40);
+    expect(env.CONTACT_DAILY_CAP).toBe(20);
     expect(env.EARLY_ACCESS_NOTIFY_TIMEOUT_MS).toBe(2500);
   });
 });
@@ -153,12 +165,49 @@ describe('the email the owner receives', () => {
   });
 });
 
-describe('createEarlyAccessNotifier: talking to Resend', () => {
+const contactNotice = (over: Partial<ContactNotice> = {}): ContactNotice => ({
+  name: 'Asha Rao',
+  email: PERSON,
+  message: 'Hello,\nhow do I delete my account?',
+  at: new Date('2026-12-04T20:10:00.000Z'),
+  ...over,
+});
+
+describe('the contact email the owner receives', () => {
+  it('carries name, address, time and the message verbatim, and warns that the address is unverified', () => {
+    const { subject, text } = contactEmail(contactNotice());
+    expect(text).toContain('Name:     Asha Rao');
+    expect(text).toContain(`Email:    ${PERSON}`);
+    expect(text).toContain('2026-12-04T20:10:00.000Z (UTC)');
+    expect(text).toContain('--- message ---\nHello,\nhow do I delete my account?\n--- end of message ---');
+    expect(text).toMatch(/did not verify/i);
+    expect(subject).toBe('Atlas contact: Asha Rao');
+  });
+
+  it('says so when no name was given, and keeps the address out of the subject', () => {
+    const { subject, text } = contactEmail(contactNotice({ name: undefined }));
+    expect(text).toContain('Name:     (not given)');
+    expect(subject).toBe('Atlas contact: a visitor');
+    expect(subject).not.toContain('applicant');
+  });
+
+  it('keeps the subject to one short line whatever the name holds', () => {
+    const hostile = `Asha\r\nBcc: victim@example.com\u0000${'x'.repeat(200)}`;
+    const { subject } = contactEmail(contactNotice({ name: hostile }));
+    expect(subject).not.toMatch(/[\r\n]/);
+    expect(subject).not.toContain('\u0000');
+    expect(subject.length).toBeLessThanOrEqual('Atlas contact: '.length + 60);
+    expect(subject.startsWith('Atlas contact: Asha Bcc: victim@example.com')).toBe(true);
+    expect(contactEmail(contactNotice({ name: '   ' })).subject).toBe('Atlas contact: a visitor');
+  });
+});
+
+describe('createOwnerNotifier: talking to Resend', () => {
   const ok = () => new Response('{"id":"abc"}', { status: 200 });
 
   it('posts one plain-text email to Resend with the key, a user agent and a timeout signal', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(ok());
-    await createEarlyAccessNotifier({ config, logger: fakeLogger(), fetchImpl }).signup(notice());
+    await createOwnerNotifier({ config, logger: fakeLogger(), fetchImpl }).signup(notice());
 
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const [url, init] = fetchImpl.mock.calls[0] ?? [];
@@ -185,9 +234,9 @@ describe('createEarlyAccessNotifier: talking to Resend', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response(`{"message":"echo ${PERSON} ${KEY}"}`, { status: 403 }));
-    await expect(createEarlyAccessNotifier({ config, logger, fetchImpl }).signup(notice())).resolves.toBeUndefined();
+    await expect(createOwnerNotifier({ config, logger, fetchImpl }).signup(notice())).resolves.toBeUndefined();
     expect(logger.warn).toHaveBeenCalledTimes(1);
-    expect(logger.warn.mock.calls[0]?.[0]).toEqual({ status: 403 });
+    expect(logger.warn.mock.calls[0]?.[0]).toEqual({ kind: 'signup', status: 403 });
     expect(everythingLogged(logger)).not.toContain(PERSON);
     expect(everythingLogged(logger)).not.toContain(KEY);
   });
@@ -195,8 +244,8 @@ describe('createEarlyAccessNotifier: talking to Resend', () => {
   it('never rejects, and logs only an error name, when the network fails', async () => {
     const logger = fakeLogger();
     const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new TypeError(`fetch failed for ${PERSON} with ${KEY}`));
-    await expect(createEarlyAccessNotifier({ config, logger, fetchImpl }).signup(notice())).resolves.toBeUndefined();
-    expect(logger.warn.mock.calls[0]?.[0]).toEqual({ reason: 'TypeError' });
+    await expect(createOwnerNotifier({ config, logger, fetchImpl }).signup(notice())).resolves.toBeUndefined();
+    expect(logger.warn.mock.calls[0]?.[0]).toEqual({ kind: 'signup', reason: 'TypeError' });
     expect(everythingLogged(logger)).not.toContain(PERSON);
     expect(everythingLogged(logger)).not.toContain(KEY);
   });
@@ -210,15 +259,15 @@ describe('createEarlyAccessNotifier: talking to Resend', () => {
         }),
     );
     const started = Date.now();
-    await createEarlyAccessNotifier({ config, logger, fetchImpl }).signup(notice());
+    await createOwnerNotifier({ config, logger, fetchImpl }).signup(notice());
     expect(Date.now() - started).toBeLessThan(2000);
-    expect(logger.warn.mock.calls[0]?.[0]).toEqual({ reason: 'TimeoutError' });
+    expect(logger.warn.mock.calls[0]?.[0]).toEqual({ kind: 'signup', reason: 'TimeoutError' });
   });
 
   describe('the daily cap protects the sending allowance', () => {
     async function sendOn(signedUpToday: number) {
       const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(ok());
-      await createEarlyAccessNotifier({ config, logger: fakeLogger(), fetchImpl }).signup(notice({ signedUpToday }));
+      await createOwnerNotifier({ config, logger: fakeLogger(), fetchImpl }).signup(notice({ signedUpToday }));
       return fetchImpl;
     }
     const subjectOf = (f: ReturnType<typeof vi.fn<typeof fetch>>) =>
@@ -244,6 +293,109 @@ describe('createEarlyAccessNotifier: talking to Resend', () => {
         expect(await sendOn(n)).not.toHaveBeenCalled();
       }
     });
+
+    it('sends nothing at all when the sign-up cap is 0, not even the limit notice', async () => {
+      for (const n of [1, 2]) {
+        const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(ok());
+        const notifier = createOwnerNotifier({ config: { ...config, signupDailyCap: 0 }, logger: fakeLogger(), fetchImpl });
+        await notifier.signup(notice({ signedUpToday: n }));
+        expect(fetchImpl).not.toHaveBeenCalled();
+      }
+    });
+  });
+
+  describe('forwarding a contact message', () => {
+    const body = (f: ReturnType<typeof vi.fn<typeof fetch>>, call = 0) =>
+      JSON.parse(String(f.mock.calls[call]?.[1]?.body)) as Record<string, unknown>;
+
+    it('posts one plain-text email to the inbox with the visitor as reply_to, and reports it sent', async () => {
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(ok());
+      const outcome = await createOwnerNotifier({ config, logger: fakeLogger(), fetchImpl }).contact(contactNotice());
+
+      expect(outcome).toBe('sent');
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      const sent = body(fetchImpl);
+      expect(Object.keys(sent).sort()).toEqual(['from', 'reply_to', 'subject', 'text', 'to']);
+      expect(sent.to).toEqual([config.to]);
+      expect(sent.reply_to).toEqual([PERSON]);
+      expect(sent.subject).toBe('Atlas contact: Asha Rao');
+      expect(String(sent.text)).toContain('how do I delete my account?');
+      expect(sent).not.toHaveProperty('html');
+      // The visitor is never a recipient: nothing is ever emailed to them.
+      expect(JSON.stringify(sent.to)).not.toContain(PERSON);
+    });
+
+    it('does not put reply_to on a sign-up notice', async () => {
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(ok());
+      await createOwnerNotifier({ config, logger: fakeLogger(), fetchImpl }).signup(notice());
+      expect(body(fetchImpl)).not.toHaveProperty('reply_to');
+    });
+
+    it('reports failed, never throws, and logs only the status, when Resend refuses', async () => {
+      const logger = fakeLogger();
+      const fetchImpl = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(new Response(`{"message":"echo ${PERSON} ${KEY} secret words"}`, { status: 422 }));
+      const outcome = await createOwnerNotifier({ config, logger, fetchImpl }).contact(contactNotice());
+      expect(outcome).toBe('failed');
+      expect(logger.warn.mock.calls[0]?.[0]).toEqual({ kind: 'contact', status: 422 });
+      for (const leaked of [PERSON, KEY, 'delete my account']) expect(everythingLogged(logger)).not.toContain(leaked);
+    });
+
+    it('reports failed and logs only an error name when the network fails or times out', async () => {
+      const logger = fakeLogger();
+      const down = vi.fn<typeof fetch>().mockRejectedValue(new TypeError(`fetch failed for ${PERSON} ${KEY}`));
+      expect(await createOwnerNotifier({ config, logger, fetchImpl: down }).contact(contactNotice())).toBe('failed');
+      expect(logger.warn.mock.calls[0]?.[0]).toEqual({ kind: 'contact', reason: 'TypeError' });
+
+      const slow = vi.fn<typeof fetch>(
+        (_url, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+          }),
+      );
+      const started = Date.now();
+      expect(await createOwnerNotifier({ config, logger: fakeLogger(), fetchImpl: slow }).contact(contactNotice())).toBe(
+        'failed',
+      );
+      expect(Date.now() - started).toBeLessThan(2000);
+      expect(everythingLogged(logger)).not.toContain(PERSON);
+      expect(everythingLogged(logger)).not.toContain(KEY);
+    });
+
+    it('stops at the daily cap, counts a failed attempt, and starts again on the next UTC day', async () => {
+      const fetchImpl = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+        .mockResolvedValue(ok());
+      const notifier = createOwnerNotifier({ config, logger: fakeLogger(), fetchImpl });
+
+      expect(await notifier.contact(contactNotice())).toBe('failed'); // attempt 1 of 2, refused by Resend
+      expect(await notifier.contact(contactNotice())).toBe('sent'); // attempt 2 of 2
+      expect(await notifier.contact(contactNotice())).toBe('limited');
+      expect(await notifier.contact(contactNotice())).toBe('limited');
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+      const tomorrow = new Date('2026-12-05T00:00:01.000Z');
+      expect(await notifier.contact(contactNotice({ at: tomorrow }))).toBe('sent');
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
+    });
+
+    it('is unavailable, and sends nothing, when the contact cap is 0', async () => {
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(ok());
+      const notifier = createOwnerNotifier({ config: { ...config, contactDailyCap: 0 }, logger: fakeLogger(), fetchImpl });
+      expect(await notifier.contact(contactNotice())).toBe('unavailable');
+      expect(fetchImpl).not.toHaveBeenCalled();
+    });
+
+    it('refuses an address that is not an email instead of putting it in a header', async () => {
+      const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(ok());
+      const notifier = createOwnerNotifier({ config, logger: fakeLogger(), fetchImpl });
+      for (const email of ['not-an-email', `a@b.example\r\nBcc: x@y.example`, '']) {
+        expect(await notifier.contact(contactNotice({ email }))).toBe('failed');
+      }
+      expect(fetchImpl).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -252,15 +404,16 @@ describe.skipIf(!testDatabaseUrl)('owner emails on the early-access route, again
   const signups: EarlyAccessSignupNotice[] = [];
   const failing = { current: false };
   const tag = randomUUID().replace(/-/g, '').slice(0, 10);
-  const domain = `${tag}.early-access-notify.example`;
+  const domain = `${tag}.owner-notify.example`;
   let counter = 0;
   const address = () => `n${(counter += 1)}@${domain}`;
 
-  const notifier: EarlyAccessNotifier = {
+  const notifier: OwnerNotifier = {
     signup: (n) => {
       signups.push(n);
       return failing.current ? Promise.reject(new Error(`boom for ${n.email}`)) : Promise.resolve();
     },
+    contact: () => Promise.resolve('sent'),
   };
 
   async function signUp(email: string, extra: Record<string, unknown> = {}) {
@@ -274,7 +427,7 @@ describe.skipIf(!testDatabaseUrl)('owner emails on the early-access route, again
 
   beforeAll(async () => {
     h = await createHarness({
-      overrides: { earlyAccessNotifier: notifier },
+      overrides: { ownerNotifier: notifier },
       envOverrides: { EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX: '100000', EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX: '100000' },
     });
   });

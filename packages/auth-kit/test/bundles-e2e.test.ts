@@ -183,7 +183,9 @@ describe.skipIf(!testDatabaseUrl)('the committed deploy bundles, booted for real
     // decision: it takes the "needs a signed-in caller" guarantee away from it. Each one is checked
     // below at its real boundary instead (rejected input never reaches the database), and an entry
     // that no bundle serves any more fails the test, so this list cannot go stale.
-    const publicRoutes = new Set(['POST /v1/auth/early-access', 'GET /v1/auth/early-access/:code']);
+    // POST /v1/auth/contact is the signed-out contact form: it forwards a visitor's message to the owner's inbox, so
+    // it has its own strict schema, honeypot and rate limit, and an empty body is a 400 before anything is sent.
+    const publicRoutes = new Set(['POST /v1/auth/early-access', 'GET /v1/auth/early-access/:code', 'POST /v1/auth/contact']);
     const publicSeen: string[] = [];
     const boundary = 'anonymous-boundary';
     let checked = 0;

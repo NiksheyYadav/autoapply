@@ -14,6 +14,9 @@ export function Footer() {
           <Link href="/terms" className="transition-colors hover:text-[var(--color-ink)]">
             Terms
           </Link>
+          <Link href="/contact" className="transition-colors hover:text-[var(--color-ink)]">
+            Contact
+          </Link>
         </span>
       </div>
     </footer>
