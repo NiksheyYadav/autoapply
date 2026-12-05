@@ -124,9 +124,9 @@ export default function PrivacyPage() {
           <section>
             <h2 className="mb-3 text-xl font-medium text-[var(--color-ink)]">Your data, your call</h2>
             <p className="leading-relaxed">
-              The dashboard doesn&apos;t yet have a self-service delete button. Until it does, contact us at the
-              address below to delete a specific resume, your profile data, or your account entirely — we&apos;ll
-              remove it by hand.
+              If you have an account, Settings in the dashboard lets you download a copy of your data or delete your
+              account and the data tied to it yourself. For anything else, such as a single resume, your early-access
+              entry, or a message you sent us, contact us at the address below and we&apos;ll remove it by hand.
             </p>
           </section>
 
