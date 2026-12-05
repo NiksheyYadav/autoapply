@@ -4,7 +4,7 @@ import { createStorage, storageOptionsFromEnv } from '@atlas/storage';
 import { createLogger, createVercelHandler, withServerlessEnvDefaults } from '@atlas/utils';
 import { buildApp } from './app.js';
 import { loadAuthServiceEnv } from './env.js';
-import { createEarlyAccessNotifier, notifierConfigFromEnv } from './lib/early-access-notify.js';
+import { createOwnerNotifier, notifierConfigFromEnv } from './lib/owner-notify.js';
 
 const env = loadAuthServiceEnv(withServerlessEnvDefaults());
 const logger = createLogger({ service: 'auth-service', level: env.LOG_LEVEL, pretty: env.LOG_PRETTY });
@@ -17,8 +17,8 @@ const storage = createStorage(storageOptions);
 const tokenVerifier = createTokenVerifierConfig(env);
 
 const notifierConfig = notifierConfigFromEnv(env, logger);
-const earlyAccessNotifier =
-  notifierConfig === undefined ? undefined : createEarlyAccessNotifier({ config: notifierConfig, logger });
+const ownerNotifier =
+  notifierConfig === undefined ? undefined : createOwnerNotifier({ config: notifierConfig, logger });
 
 export const app = buildApp({
   db,
@@ -27,7 +27,7 @@ export const app = buildApp({
   logger,
   tokenVerifier,
   storage,
-  ...(earlyAccessNotifier === undefined ? {} : { earlyAccessNotifier }),
+  ...(ownerNotifier === undefined ? {} : { ownerNotifier }),
 });
 
 // Vercel invokes this module as a serverless request handler — it never calls

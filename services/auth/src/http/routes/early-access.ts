@@ -26,7 +26,7 @@ import {
  *  - Nothing is logged about the request body. Fastify's request log carries the method and URL
  *    only, and these handlers log at most a status or an error name, so the address never reaches a
  *    log line.
- *  - When it is configured, a new sign-up sends the owner one email (see lib/early-access-notify.ts).
+ *  - When it is configured, a new sign-up sends the owner one email (see lib/owner-notify.ts).
  *    That is the only mail this service sends, it goes to the owner's own inbox, and it cannot fail
  *    the request.
  *  - Responses are `no-store`: a position is only true for a moment.
@@ -67,9 +67,9 @@ export function earlyAccessRoutes(app: FastifyInstance, deps: AppDeps): void {
     // Tell the owner, once per new address. Awaited, because a serverless function may be frozen
     // the moment the response is sent; bounded by the notifier's own timeout, and never able to
     // fail the sign-up, which is already saved.
-    if (created && deps.earlyAccessNotifier !== undefined) {
+    if (created && deps.ownerNotifier !== undefined) {
       try {
-        await deps.earlyAccessNotifier.signup({
+        await deps.ownerNotifier.signup({
           email: body.email,
           interest: body.interest,
           position: standing.position,

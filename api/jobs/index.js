@@ -76582,6 +76582,24 @@ var earlyAccessStandingSchema = external_exports.object({
   referral_bonus_days: external_exports.number().int().min(0).max(MAX_REFERRAL_BONUS_DAYS)
 });
 
+// packages/types/src/contact.ts
+var CONTACT_NAME_MAX_LENGTH = 100;
+var CONTACT_MESSAGE_MIN_LENGTH = 10;
+var CONTACT_MESSAGE_MAX_LENGTH = 2e3;
+var CONTACT_EMAIL_MAX_LENGTH = 254;
+var SINGLE_LINE = /^[^\u0000-\u001f\u007f]*$/;
+var MESSAGE_TEXT = /^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]*$/;
+var contactMessageRequestSchema = external_exports.object({
+  /** Optional. Trimmed; the page omits it when blank. */
+  name: external_exports.string().trim().max(CONTACT_NAME_MAX_LENGTH).regex(SINGLE_LINE).optional(),
+  /** Where the owner's reply goes. Same rules as the early-access address: trimmed, lower-cased. */
+  email: external_exports.string().max(320).trim().toLowerCase().pipe(external_exports.email().max(CONTACT_EMAIL_MAX_LENGTH)),
+  message: external_exports.string().trim().min(CONTACT_MESSAGE_MIN_LENGTH).max(CONTACT_MESSAGE_MAX_LENGTH).regex(MESSAGE_TEXT),
+  /** Honeypot: hidden from people by the form, filled in by form-stuffing bots. */
+  website: external_exports.string().max(200).optional()
+}).strict();
+var contactMessageResponseSchema = external_exports.object({ ok: external_exports.literal(true) });
+
 // packages/auth-kit/src/tokens.ts
 function createTokenVerifierConfig(env2) {
   const authBase = `${env2.SUPABASE_URL}/auth/v1`;

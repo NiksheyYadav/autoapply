@@ -59,16 +59,31 @@ export const authServiceEnvSchema = z.object({
    * allows 100 emails a day (sent and received together) and does not queue or retry past that, so
    * an uncapped launch-day spike could use up the allowance other mail from the same account needs.
    * The sign-up after the cap sends one "limit reached" notice; later ones are saved, not emailed.
-   * 0 turns the notices off without removing the keys.
+   * 0 turns the sign-up notices off without removing the keys (the contact form is unaffected).
+   *
+   * The same three settings also carry the contact form (POST /v1/auth/contact), which forwards a
+   * visitor's message to the same inbox with the visitor as reply-to. With them unset the form
+   * answers 503 and tells the visitor to use the address on the Privacy page instead.
+   * CONTACT_DAILY_CAP is how many messages one function instance forwards per UTC day (0 switches the
+   * form off). The messages are not stored anywhere, so this is a per-instance count held in memory,
+   * the same trade-off as the rate limiter: it bounds the sending allowance, it is not an exact total.
    */
-  // These four are deliberately forgiving: a typo in an optional courtesy feature must never stop the
+  // These are deliberately forgiving: a typo in an optional courtesy feature must never stop the
   // auth service (and so sign-in) from starting. The addresses are checked where they are used,
-  // which turns the notices off with a warning; a bad number falls back to its default.
+  // which turns the emails off with a warning; a bad number falls back to its default.
   RESEND_API_KEY: z.preprocess(blankToUndefined, z.string().trim().max(500).optional()),
   EARLY_ACCESS_NOTIFY_FROM: z.preprocess(blankToUndefined, z.string().trim().max(200).optional()),
   EARLY_ACCESS_NOTIFY_TO: z.preprocess(blankToUndefined, z.string().trim().max(320).optional()),
   EARLY_ACCESS_NOTIFY_DAILY_CAP: z.coerce.number().int().min(0).max(100000).catch(40).default(40),
+  CONTACT_DAILY_CAP: z.coerce.number().int().min(0).max(100000).catch(20).default(20),
   EARLY_ACCESS_NOTIFY_TIMEOUT_MS: z.coerce.number().int().min(250).max(10000).catch(2500).default(2500),
+  /**
+   * Budget for the public contact route, per client address per window. It replaces (does not add
+   * to) the general RATE_LIMIT_* budget on that route; counters live in each function instance's
+   * memory. Five an hour is plenty for a person writing to us and small for a script.
+   */
+  CONTACT_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(5),
+  CONTACT_RATE_LIMIT_WINDOW: rateLimitWindowSchema.default('1 hour'),
 });
 
 export type AuthServiceEnv = z.infer<typeof authServiceEnvSchema>;
