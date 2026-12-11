@@ -12,6 +12,12 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-11-26 19:44 UTC — A5
+- Baseline: typecheck clean, lint clean, tests 1789 passed / 481 skipped
+- Did: found that `services/connectors` has no OAuth (board-token providers only). Added `providers.test.ts` (provider list, plus a guard against OAuth code appearing) and `token-isolation.test.ts` (secret store isolation and public view leak checks, no DB). No src changes; gaps recorded in the test header and the backlog.
+- Result: PR (link added on open)
+- Needs owner: decide whether real OAuth connectors are wanted, since none exist
+
 ## 2026-11-25 19:44 UTC — A4
 - Baseline: typecheck clean, lint clean, tests 1789 passed / 481 skipped
 - Did: added `services/auth/test/me.test.ts` (18 tests: 401 cases for missing, malformed, invalid, expired, wrong-issuer, wrong-audience tokens; 503 when JWKS is down; 200 with mocked permissions lookup; no-org; 404 USER_NOT_FOUND). Tests only, no src changes. Now 1807 passed / 481 skipped. Gap noted: the Bearer scheme is matched case-sensitively (`bearer x` gets 401); RFC 7235 says schemes are case-insensitive. DB queries behind `/me` are mocked, so they stay Unverified.
