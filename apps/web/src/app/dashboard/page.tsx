@@ -248,7 +248,8 @@ export default function DashboardOverviewPage() {
         </motion.ul>
       </section>
 
-      {applications.loading || pipeline.length > 0 ? (
+      {/* After a failed refetch the hook still holds the old data, so an error must hide the strip rather than show stale counts. */}
+      {applications.loading || (!applications.error && pipeline.length > 0) ? (
         <section aria-labelledby="pipeline-heading">
           <h2 id="pipeline-heading" className={SECTION_HEADING}>
             Application pipeline
@@ -289,7 +290,7 @@ export default function DashboardOverviewPage() {
           <h2 id="recent-heading" className={SECTION_HEADING}>
             Recent applications
           </h2>
-          {applicationItems.length > 0 ? (
+          {!applications.error && applicationItems.length > 0 ? (
             <Link href="/dashboard/applications" className={TEXT_LINK}>
               View all applications
             </Link>

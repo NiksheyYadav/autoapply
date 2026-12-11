@@ -76,12 +76,20 @@ export interface NextStep {
 }
 
 /**
- * The copy for every step. Plain statements only, each backed by the docs:
- * docs/04 (Atlas does not submit applications; the user applies on the
- * employer's page and records it), docs/15 (matches appear minutes after a
- * resume upload) and docs/16 (open a job, check the resume, start an
- * application). Deliberately no numbers: the screen's figures all come from
- * the API.
+ * The copy for every step. Plain statements only, each backed by the docs, and
+ * none of them promises an outcome or a time:
+ * - docs/04_api_design.md:53: Atlas does not submit applications; the user
+ *   applies on the employer's page and records it.
+ * - docs/15_progress.md:44 and docs/16_launch_checklist.md:219-220: events are
+ *   drained at most every five minutes, so matches appear minutes after a
+ *   resume upload, not instantly.
+ * - docs/16_launch_checklist.md:200-202: a platform admin adds a job source (or
+ *   ingests postings) and runs ingestion, after which the matches page lists
+ *   scored jobs for the resume. Matches are scored from ingested jobs, which
+ *   is why the copy says "only once jobs are available".
+ * - docs/16_launch_checklist.md:203-204: open a job, check the resume against
+ *   it, start an application.
+ * Deliberately no numbers: the screen's figures all come from the API.
  */
 export const NEXT_STEP_COPY: Record<NextStepKind, Omit<NextStep, 'kind'>> = {
   'upload-resume': {
@@ -97,8 +105,8 @@ export const NEXT_STEP_COPY: Record<NextStepKind, Omit<NextStep, 'kind'>> = {
     cta: 'Go to your resume',
   },
   'await-matches': {
-    title: 'Your matches are on the way',
-    body: 'Matches appear a short while after a resume is uploaded and processed. Check back soon.',
+    title: 'No job matches yet',
+    body: 'Atlas scores your resume against the jobs it has ingested. Matches usually show up minutes after a resume is processed, and only once jobs are available.',
     href: '/dashboard/resume',
     cta: 'Check resume status',
   },

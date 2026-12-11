@@ -302,6 +302,23 @@ describe('next step copy', () => {
     }
   });
 
+  it.each(kinds)('%s promises no outcome or timing the docs do not promise', (kind) => {
+    // docs/16: matches take minutes and need ingested jobs, so "on the way" or "soon" could stay false forever.
+    const { title, body, cta } = NEXT_STEP_COPY[kind];
+    for (const text of [title, body, cta ?? '']) {
+      expect(text).not.toMatch(/on the way|soon|guarantee|will (arrive|appear|be)/i);
+    }
+  });
+
+  it('says what the docs say when there are no matches yet: minutes, and only once jobs are available', () => {
+    expect(NEXT_STEP_COPY['await-matches'].title).toBe('No job matches yet');
+    expect(NEXT_STEP_COPY['await-matches'].body).toBe(
+      'Atlas scores your resume against the jobs it has ingested. Matches usually show up minutes after a resume is processed, and only once jobs are available.',
+    );
+    expect(NEXT_STEP_COPY['await-matches'].cta).toBe('Check resume status');
+    expect(NEXT_STEP_COPY['await-matches'].href).toBe('/dashboard/resume');
+  });
+
   it.each(kinds)('%s has a title and a body', (kind) => {
     expect(NEXT_STEP_COPY[kind].title.trim()).not.toBe('');
     expect(NEXT_STEP_COPY[kind].body.trim()).not.toBe('');

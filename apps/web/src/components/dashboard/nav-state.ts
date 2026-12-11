@@ -59,11 +59,21 @@ function words(name: string | null | undefined): string[] {
   return (name ?? '').split(/\s+/u).filter((word) => word.length > 0);
 }
 
-/** The first user-perceived character (so an accented or emoji letter is not cut in half), upper-cased. */
+/**
+ * The first user-perceived character (so an accented or emoji letter is not cut
+ * in half), upper-cased. `Intl.Segmenter` is missing from older browsers (for
+ * example Firefox before 125) and this runs while the shell renders, so without
+ * it we fall back to the first code point: still right for every name except
+ * one that starts with a base letter plus a combining mark.
+ */
 function leadingCharacter(word: string): string {
-  const segments = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(word.toUpperCase());
-  const first = segments[Symbol.iterator]().next();
-  return first.done ? '' : first.value.segment;
+  const upper = word.toUpperCase();
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    const segments = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(upper);
+    const first = segments[Symbol.iterator]().next();
+    return first.done ? '' : first.value.segment;
+  }
+  return Array.from(upper)[0] ?? '';
 }
 
 /**

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { DASHBOARD_NAV_ITEMS } from '../src/components/dashboard/nav-items';
 import {
   FALLBACK_SECTION_LABEL,
@@ -145,6 +145,48 @@ describe('initialsOf', () => {
     expect(initialsOf('élise Martin')).toBe('ÉM');
     // An astral character (a surrogate pair) is not cut in half.
     expect(initialsOf('𠮷野 家')).toBe('𠮷家');
+  });
+});
+
+describe('initialsOf without Intl.Segmenter', () => {
+  // Older browsers (for example Firefox before 125) have no Intl.Segmenter; the shell must still render.
+  const original = Object.getOwnPropertyDescriptor(Intl, 'Segmenter');
+
+  function removeSegmenter() {
+    Object.defineProperty(Intl, 'Segmenter', { value: undefined, writable: true, configurable: true });
+  }
+
+  afterEach(() => {
+    if (original) Object.defineProperty(Intl, 'Segmenter', original);
+  });
+
+  it('does not throw and still gives the first and last initial', () => {
+    removeSegmenter();
+    expect(Intl.Segmenter).toBeUndefined();
+    expect(() => initialsOf('Asha Verma')).not.toThrow();
+    expect(initialsOf('Asha Verma')).toBe('AV');
+    expect(initialsOf('  mary   jane  watson ')).toBe('MW');
+    expect(initialsOf('Asha')).toBe('A');
+    expect(initialsOf('')).toBe('');
+    expect(initialsOf(null)).toBe('');
+  });
+
+  it('keeps non-Latin and astral characters whole by falling back to the first code point', () => {
+    removeSegmenter();
+    expect(initialsOf('田中 太郎')).toBe('田太');
+    expect(initialsOf('Владимир Путин')).toBe('ВП');
+    expect(initialsOf('𠮷野 家')).toBe('𠮷家');
+  });
+
+  it('only loses the combining mark of a decomposed accented letter', () => {
+    removeSegmenter();
+    expect(initialsOf('e\u0301lise Martin')).toBe('EM');
+  });
+
+  // Runs last in this block, after the tests above removed the segmenter and afterEach restored it.
+  it('leaves the segmenter restored for every other test', () => {
+    expect(typeof Intl.Segmenter).toBe('function');
+    expect(initialsOf('e\u0301lise Martin')).toBe('E\u0301M');
   });
 });
 

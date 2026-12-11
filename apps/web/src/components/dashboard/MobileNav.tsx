@@ -42,30 +42,37 @@ export function MobileNav() {
     }
   }, [open]);
 
+  // While the drawer is open: Escape closes it, and Tab stays inside it. This listens on the document, not on
+  // the panel, so it still works after a mouse click on empty panel space leaves focus on <body>.
   React.useEffect(() => {
     if (!open) return;
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        setOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const panel = panelRef.current;
+      const controls = panel?.querySelectorAll<HTMLElement>(FOCUSABLE);
+      const first = controls?.[0];
+      const last = controls?.[controls.length - 1];
+      if (panel === null || panel === undefined || first === undefined || last === undefined) return;
+      const active = document.activeElement;
+      if (active === null || !panel.contains(active)) {
+        // Focus is outside the drawer (for example on <body>): pull it back in.
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open]);
-
-  /** Keeps Tab inside the drawer: past the last control it wraps to the first, and the other way round. */
-  function keepFocusInside(event: React.KeyboardEvent<HTMLDivElement>) {
-    if (event.key !== 'Tab') return;
-    const controls = panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE);
-    const first = controls?.[0];
-    const last = controls?.[controls.length - 1];
-    if (first === undefined || last === undefined) return;
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
 
   return (
     <div className="md:hidden">
@@ -101,7 +108,6 @@ export function MobileNav() {
               role="dialog"
               aria-modal="true"
               aria-label="Navigation menu"
-              onKeyDown={keepFocusInside}
               initial={{ x: '-100%' }}
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
