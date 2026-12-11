@@ -8,6 +8,18 @@ Evidence below comes from `docs/15_progress_report.md` and a baseline run on 202
 
 ## Tier A — autopilot may implement
 
+### A10 — Dashboard overhaul (owner priority 1)
+
+Status: `todo`
+The owner says the dashboard after login looks poor. Redesign `apps/web/src/app/dashboard` and `apps/web/src/components/dashboard` in slices: layout and sidebar, stat cards, jobs and applications overview, matches, empty and loading states, responsive and accessible, consistent design tokens. Use existing API data only; copy uses only facts from `docs/`, no invented metrics.
+Done when: each slice passes web typecheck and build with the CI env vars, has tests for new logic, and the PR carries desktop and mobile screenshots (Playwright is available in the sandbox). Slice 1: shell, sidebar, topbar, dashboard home.
+
+### A11 — Product, design and architecture research plan (owner priority 2)
+
+Status: `todo`
+Docs only. Study the product as it exists in the repo plus current practice for comparable products (job discovery, matching, application tracking, referrals, resume optimization). Produce: what is missing for a full product, UX and design direction, architecture and system-design improvements, a security and reliability review, and a prioritised list of new backlog items with sizes. Cite sources. Ends with "owner decision needed" only where a Tier C choice is involved.
+Done when: the paper is in `docs/` and the new backlog items are added under Tier A or B.
+
 ### A1 — Explain the test-count drop
 
 Status: `done` (see "Test-count history" in `docs/15_progress_report.md`)
