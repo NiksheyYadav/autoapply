@@ -8,6 +8,12 @@ Evidence below comes from `docs/15_progress_report.md` and a baseline run on 202
 
 ## Tier A — autopilot may implement
 
+### A10 — Dashboard overhaul (owner priority 1)
+
+Status: `todo`
+The owner says the dashboard after login looks poor. Redesign `apps/web/src/app/dashboard` and `apps/web/src/components/dashboard` in slices: layout and sidebar, stat cards, jobs and applications overview, matches, empty and loading states, responsive and accessible, consistent design tokens. Use existing API data only; copy uses only facts from `docs/`, no invented metrics.
+Done when: each slice passes web typecheck and build with the CI env vars, has tests for new logic, and the PR carries desktop and mobile screenshots (Playwright is available in the sandbox). Slice 1: shell, sidebar, topbar, dashboard home.
+
 ### A1 — Explain the test-count drop
 
 Status: `done` (see "Test-count history" in `docs/15_progress_report.md`)
