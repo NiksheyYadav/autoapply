@@ -10,7 +10,7 @@ Evidence below comes from `docs/15_progress_report.md` and a baseline run on 202
 
 ### A10 — Dashboard overhaul (owner priority 1)
 
-Status: `todo`
+Status: `in-progress`. Slice 1 (shell, sidebar, topbar, home) is in the PR from branch `autopilot/a10-dashboard-slice1`. Still to do, in later slices: top-match cards on the home page; redesign of the jobs, applications, resume, referrals, messages and your-data pages; small text on those pages that still uses `--color-ink-faint` (about 3.9:1 on the card surface, under AA, for example in `ApplicationRow`); a placeholder so the next-step card does not push the stat cards down when it appears; scroll lock behind the mobile drawer; focus handling after a link inside the drawer is followed. Not covered by `pnpm test`: the drawer and the page have no component render tests, because the repo has no DOM test library. Adding one is a new dependency, so it is an owner decision.
 The owner says the dashboard after login looks poor. Redesign `apps/web/src/app/dashboard` and `apps/web/src/components/dashboard` in slices: layout and sidebar, stat cards, jobs and applications overview, matches, empty and loading states, responsive and accessible, consistent design tokens. Use existing API data only; copy uses only facts from `docs/`, no invented metrics.
 Done when: each slice passes web typecheck and build with the CI env vars, has tests for new logic, and the PR carries desktop and mobile screenshots (Playwright is available in the sandbox). Slice 1: shell, sidebar, topbar, dashboard home.
 
