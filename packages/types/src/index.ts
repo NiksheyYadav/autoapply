@@ -9,3 +9,5 @@ export * from './events.js';
 export * from './api.js';
 export * from './admin.js';
 export * from './privacy.js';
+export * from './early-access.js';
+export * from './contact.js';

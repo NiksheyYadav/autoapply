@@ -7,9 +7,17 @@ export function Footer() {
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-sm text-[var(--color-ink-faint)] md:flex-row">
         <Logo size={20} />
         <span>Built incrementally, one honest workflow at a time.</span>
-        <Link href="/privacy" className="transition-colors hover:text-[var(--color-ink)]">
-          Privacy Policy
-        </Link>
+        <span className="flex gap-5">
+          <Link href="/privacy" className="transition-colors hover:text-[var(--color-ink)]">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="transition-colors hover:text-[var(--color-ink)]">
+            Terms
+          </Link>
+          <Link href="/contact" className="transition-colors hover:text-[var(--color-ink)]">
+            Contact
+          </Link>
+        </span>
       </div>
     </footer>
   );

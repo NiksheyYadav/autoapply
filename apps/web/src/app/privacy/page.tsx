@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Footer } from '@/components/marketing/Footer';
 import { NavBar } from '@/components/marketing/NavBar';
 
@@ -12,7 +13,7 @@ export default function PrivacyPage() {
       <NavBar />
       <div className="mx-auto max-w-3xl px-6 py-24">
         <p className="mb-3 font-[var(--font-mono)] text-xs uppercase tracking-[0.18em] text-[var(--color-accent)]">
-          Last updated September 2026
+          Last updated December 2026
         </p>
         <h1 className="mb-10 font-[var(--font-display)] text-4xl font-medium text-[var(--color-ink)] md:text-5xl">
           Privacy Policy
@@ -49,6 +50,33 @@ export default function PrivacyPage() {
           </section>
 
           <section>
+            <h2 className="mb-3 text-xl font-medium text-[var(--color-ink)]">The early-access list</h2>
+            <p className="leading-relaxed">
+              If you join the early-access list, we store your email address, the answer you give about who you are
+              (for example a student or someone looking for a job), the time you agreed, and whether you have been
+              invited. We use it only to run the list: to email you when a spot opens and to tell you about Atlas. We
+              do not sell it or share it. Each time someone joins, we also get a notification email in our own inbox
+              with that person&apos;s email address and answer; it goes to us only, and nothing is emailed to you
+              through it. Anyone who has your sign-up code can see your place in line, never your
+              address. We keep your entry only as long as we need it to run the list, and we delete it when you ask us
+              to: write to the address below from the one you signed up with. Like any website, our host keeps ordinary
+              technical request logs.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="mb-3 text-xl font-medium text-[var(--color-ink)]">Messages you send us</h2>
+            <p className="leading-relaxed">
+              If you write to us through the contact form, your message, your email address, and the name you give (if
+              any) are forwarded to our own inbox, and we use them only to reply to you. They go through our email
+              provider (named below) and are not saved on the Atlas site itself, so they exist in our inbox and in the
+              provider&apos;s sending records. We keep a message only as long as we need it to answer you, and we
+              delete it when you ask us to. Nothing is emailed to you through the form; our reply is an ordinary email
+              from us.
+            </p>
+          </section>
+
+          <section>
             <h2 className="mb-3 text-xl font-medium text-[var(--color-ink)]">What we don&apos;t do</h2>
             <p className="leading-relaxed">
               We don&apos;t sell your data. We don&apos;t share your resume or job-search activity with employers or
@@ -70,7 +98,17 @@ export default function PrivacyPage() {
                 Supabase
               </a>
               . If you sign in with Google, Microsoft, or GitHub, those providers process your sign-in per their own
-              privacy policies. The site itself is hosted on{' '}
+              privacy policies. The notification emails about new early-access sign-ups, and the messages you send
+              through the contact form, are sent through{' '}
+              <a
+                href="https://resend.com/legal/privacy-policy"
+                className="text-[var(--color-accent)] underline underline-offset-2"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Resend
+              </a>
+              . The site itself is hosted on{' '}
               <a
                 href="https://vercel.com/legal/privacy-policy"
                 className="text-[var(--color-accent)] underline underline-offset-2"
@@ -86,9 +124,9 @@ export default function PrivacyPage() {
           <section>
             <h2 className="mb-3 text-xl font-medium text-[var(--color-ink)]">Your data, your call</h2>
             <p className="leading-relaxed">
-              The dashboard doesn&apos;t yet have a self-service delete button. Until it does, contact us at the
-              address below to delete a specific resume, your profile data, or your account entirely — we&apos;ll
-              remove it by hand.
+              If you have an account, Settings in the dashboard lets you download a copy of your data or delete your
+              account and the data tied to it yourself. For anything else, such as a single resume, your early-access
+              entry, or a message you sent us, contact us at the address below and we&apos;ll remove it by hand.
             </p>
           </section>
 
@@ -99,6 +137,10 @@ export default function PrivacyPage() {
               <a href="mailto:relativity1905e@gmail.com" className="text-[var(--color-accent)] underline underline-offset-2">
                 relativity1905e@gmail.com
               </a>
+              , or use the{' '}
+              <Link href="/contact" className="text-[var(--color-accent)] underline underline-offset-2">
+                contact form
+              </Link>
               .
             </p>
           </section>

@@ -68568,6 +68568,55 @@ var deleteAccountResponseSchema = external_exports.object({
 var DELETE_ACCOUNT_BLOCKERS = ["sole_owner_of_organization", "active_connected_accounts"];
 var deleteAccountBlockerSchema = external_exports.enum(DELETE_ACCOUNT_BLOCKERS);
 
+// packages/types/src/early-access.ts
+var EARLY_ACCESS_INTERESTS = ["job_seeker", "student", "university", "other"];
+var EARLY_ACCESS_STATUSES = ["waiting", "invited", "joined"];
+var REFERRAL_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
+var REFERRAL_CODE_LENGTH = 8;
+var REFERRAL_CODE_PATTERN = /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/;
+var MAX_REFERRAL_BONUS_DAYS = 10;
+var REFERRAL_CREDIT_ENABLED = false;
+var EARLY_ACCESS_EMAIL_MAX_LENGTH = 254;
+var earlyAccessSignupRequestSchema = external_exports.object({
+  // Trimmed and lower-cased before validation: the table stores one row per lower-cased
+  // address, so "A@x.com " and "a@x.com" are the same person.
+  email: external_exports.string().max(320).trim().toLowerCase().pipe(external_exports.email().max(EARLY_ACCESS_EMAIL_MAX_LENGTH)),
+  interest: external_exports.enum(EARLY_ACCESS_INTERESTS),
+  /** Must be exactly true: the page's checkbox. A missing or false value is refused. */
+  consent: external_exports.literal(true),
+  /** Another person's referral code. Malformed or unknown codes are ignored, never reported. */
+  ref: external_exports.string().max(32).optional(),
+  /** Honeypot: hidden from people by the form, filled in by form-stuffing bots. */
+  website: external_exports.string().max(200).optional()
+}).strict();
+var earlyAccessStandingSchema = external_exports.object({
+  code: external_exports.string().regex(REFERRAL_CODE_PATTERN),
+  status: external_exports.enum(EARLY_ACCESS_STATUSES),
+  position: external_exports.number().int().min(1).nullable(),
+  total_waiting: external_exports.number().int().min(0),
+  referral_count: external_exports.number().int().min(0),
+  /** Days of queue credit earned so far: referral_count, capped at MAX_REFERRAL_BONUS_DAYS. */
+  referral_bonus_days: external_exports.number().int().min(0).max(MAX_REFERRAL_BONUS_DAYS)
+});
+
+// packages/types/src/contact.ts
+var CONTACT_NAME_MAX_LENGTH = 100;
+var CONTACT_MESSAGE_MIN_LENGTH = 10;
+var CONTACT_MESSAGE_MAX_LENGTH = 2e3;
+var CONTACT_EMAIL_MAX_LENGTH = 254;
+var SINGLE_LINE = /^[^\u0000-\u001f\u007f]*$/;
+var MESSAGE_TEXT = /^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]*$/;
+var contactMessageRequestSchema = external_exports.object({
+  /** Optional. Trimmed; the page omits it when blank. */
+  name: external_exports.string().trim().max(CONTACT_NAME_MAX_LENGTH).regex(SINGLE_LINE).optional(),
+  /** Where the owner's reply goes. Same rules as the early-access address: trimmed, lower-cased. */
+  email: external_exports.string().max(320).trim().toLowerCase().pipe(external_exports.email().max(CONTACT_EMAIL_MAX_LENGTH)),
+  message: external_exports.string().trim().min(CONTACT_MESSAGE_MIN_LENGTH).max(CONTACT_MESSAGE_MAX_LENGTH).regex(MESSAGE_TEXT),
+  /** Honeypot: hidden from people by the form, filled in by form-stuffing bots. */
+  website: external_exports.string().max(200).optional()
+}).strict();
+var contactMessageResponseSchema = external_exports.object({ ok: external_exports.literal(true) });
+
 // packages/auth-kit/src/tokens.ts
 function createTokenVerifierConfig(env2) {
   const authBase = `${env2.SUPABASE_URL}/auth/v1`;
@@ -73988,6 +74037,17 @@ var ForeignKey = class {
     return name ?? `${chunks.join("_")}_fk`;
   }
 };
+function foreignKey(config2) {
+  function mappedConfig() {
+    const { name, columns: columns2, foreignColumns } = config2;
+    return {
+      name,
+      columns: columns2,
+      foreignColumns
+    };
+  }
+  return new ForeignKeyBuilder(mappedConfig);
+}
 
 // node_modules/.pnpm/drizzle-orm@0.45.4_@opentelemetry+api@1.9.1_postgres@4.1.1/node_modules/drizzle-orm/tracing-utils.js
 function iife(fn, ...args) {
@@ -80767,6 +80827,7 @@ __export(schema_exports, {
   connectorAccounts: () => connectorAccounts,
   contacts: () => contacts,
   contactsRelations: () => contactsRelations,
+  earlyAccessSignups: () => earlyAccessSignups,
   employmentTypeEnum: () => employmentTypeEnum,
   eventConsumers: () => eventConsumers,
   eventDeliveries: () => eventDeliveries,
@@ -81101,6 +81162,63 @@ var jobSources = pgTable(
     check2(
       "job_sources_board_token_check",
       sql`${table2.boardToken} ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$'`
+    )
+  ]
+);
+
+// packages/db/src/schema/early-access.ts
+var earlyAccessSignups = pgTable(
+  "early_access_signups",
+  {
+    signupId: uuid3("signup_id").primaryKey().defaultRandom(),
+    /** Stored lower-cased and trimmed; one row per address. */
+    email: text3("email").notNull(),
+    /** `job_seeker` | `student` | `university` | `other`. */
+    interest: text3("interest").notNull(),
+    /** What this person shares to move up the line. Random, 8 characters, never derived from the email. */
+    referralCode: text3("referral_code").notNull(),
+    /** The code of the person who referred this one. Null when none, or when that code was unknown. */
+    referredByCode: text3("referred_by_code"),
+    /** `waiting` | `invited` | `joined`. Only the owner moves a row past `waiting`. */
+    status: text3("status").notNull().default("waiting"),
+    /** When the person ticked the consent box. Required: no consent, no row. */
+    consentedAt: timestamp2("consented_at", { withTimezone: true, mode: "string" }).notNull(),
+    createdAt: timestamp2("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    /** Set by the owner when status becomes `invited`. */
+    invitedAt: timestamp2("invited_at", { withTimezone: true, mode: "string" })
+  },
+  (table2) => [
+    unique("early_access_signups_email_key").on(table2.email),
+    unique("early_access_signups_referral_code_key").on(table2.referralCode),
+    // A referrer who is removed (deletion on request) leaves their referrals standing, just
+    // without the credit link.
+    foreignKey({
+      name: "early_access_signups_referred_by_fkey",
+      columns: [table2.referredByCode],
+      foreignColumns: [table2.referralCode]
+    }).onDelete("set null"),
+    index("early_access_signups_referred_by_idx").on(table2.referredByCode),
+    index("early_access_signups_status_created_idx").on(table2.status, table2.createdAt),
+    check2(
+      "early_access_signups_email_check",
+      sql`${table2.email} = lower(btrim(${table2.email})) AND char_length(${table2.email}) BETWEEN 3 AND 254`
+    ),
+    check2(
+      "early_access_signups_interest_check",
+      sql`${table2.interest} IN ('job_seeker', 'student', 'university', 'other')`
+    ),
+    check2(
+      "early_access_signups_status_check",
+      sql`${table2.status} IN ('waiting', 'invited', 'joined')`
+    ),
+    // Same alphabet and length as REFERRAL_CODE_PATTERN in @atlas/types.
+    check2(
+      "early_access_signups_referral_code_check",
+      sql`${table2.referralCode} ~ '^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$'`
+    ),
+    check2(
+      "early_access_signups_no_self_referral_check",
+      sql`${table2.referredByCode} IS NULL OR ${table2.referredByCode} <> ${table2.referralCode}`
     )
   ]
 );
@@ -82116,6 +82234,175 @@ function deleteAccountRoute(app2, deps) {
   });
 }
 
+// services/auth/src/http/routes/contact.ts
+function contactRoutes(app2, deps) {
+  app2.post("/v1/auth/contact", async (request, reply) => {
+    const body = contactMessageRequestSchema.parse(request.body);
+    reply.header("cache-control", "no-store");
+    if (body.website !== void 0 && body.website.trim() !== "") {
+      const decoy = { ok: true };
+      reply.status(200).send(decoy);
+      return;
+    }
+    if (deps.ownerNotifier === void 0) {
+      throw new AppError("UPSTREAM_UNAVAILABLE", "Messages cannot be sent right now");
+    }
+    const outcome = await deps.ownerNotifier.contact({
+      name: body.name === void 0 || body.name === "" ? void 0 : body.name,
+      email: body.email,
+      message: body.message,
+      at: /* @__PURE__ */ new Date()
+    });
+    if (outcome === "limited") {
+      throw new AppError("RATE_LIMITED", "Too many messages today. Please try again later");
+    }
+    if (outcome !== "sent") {
+      throw new AppError("UPSTREAM_UNAVAILABLE", "Messages cannot be sent right now");
+    }
+    const response = { ok: true };
+    reply.status(200).send(response);
+  });
+}
+
+// services/auth/src/repo/early-access.ts
+import { randomInt } from "node:crypto";
+function newReferralCode() {
+  let code = "";
+  for (let i = 0; i < REFERRAL_CODE_LENGTH; i += 1) {
+    code += REFERRAL_CODE_ALPHABET[randomInt(REFERRAL_CODE_ALPHABET.length)];
+  }
+  return code;
+}
+function canonicalReferralCode(input2) {
+  if (typeof input2 !== "string") return null;
+  const code = input2.trim().toUpperCase();
+  return REFERRAL_CODE_PATTERN.test(code) ? code : null;
+}
+var MAX_CODE_ATTEMPTS = 5;
+function isReferralCodeCollision(error63) {
+  const { code, constraint_name: constraint } = error63 ?? {};
+  return code === "23505" && constraint === "early_access_signups_referral_code_key";
+}
+async function signUpForEarlyAccess(sql3, input2) {
+  for (let attempt2 = 0; attempt2 < MAX_CODE_ATTEMPTS; attempt2 += 1) {
+    try {
+      const inserted = await sql3`
+        INSERT INTO early_access_signups (email, interest, referral_code, referred_by_code, consented_at)
+        VALUES (
+          ${input2.email},
+          ${input2.interest},
+          ${newReferralCode()},
+          (SELECT referral_code FROM early_access_signups WHERE referral_code = ${input2.referredByCode}),
+          now()
+        )
+        ON CONFLICT (email) DO NOTHING
+        RETURNING referral_code`;
+      if (inserted[0] !== void 0) return { code: inserted[0].referral_code, created: true };
+      const existing = await sql3`
+        SELECT referral_code FROM early_access_signups WHERE email = ${input2.email}`;
+      if (existing[0] !== void 0) return { code: existing[0].referral_code, created: false };
+    } catch (error63) {
+      if (!isReferralCodeCollision(error63)) throw error63;
+    }
+  }
+  throw new Error("could not allocate an early-access referral code");
+}
+async function findStanding(sql3, code) {
+  const bonusCap = REFERRAL_CREDIT_ENABLED ? MAX_REFERRAL_BONUS_DAYS : 0;
+  const rows = await sql3`
+    WITH referrals AS (
+      SELECT referred_by_code AS code, count(*)::int AS n
+        FROM early_access_signups
+       WHERE referred_by_code IS NOT NULL
+       GROUP BY referred_by_code
+    ), ranked AS (
+      SELECT s.signup_id, s.referral_code, s.status, s.created_at,
+             coalesce(r.n, 0) AS referral_count,
+             s.created_at - make_interval(days => least(coalesce(r.n, 0), ${bonusCap}::int)) AS rank_at
+        FROM early_access_signups s
+        LEFT JOIN referrals r ON r.code = s.referral_code
+    ), waiting AS (
+      SELECT * FROM ranked WHERE status = 'waiting'
+    )
+    SELECT me.referral_code AS code,
+           me.status,
+           me.referral_count,
+           least(me.referral_count, ${bonusCap}::int) AS referral_bonus_days,
+           CASE WHEN me.status = 'waiting' THEN
+             1 + (SELECT count(*)::int FROM waiting w
+                   WHERE (w.rank_at, w.created_at, w.signup_id) < (me.rank_at, me.created_at, me.signup_id))
+           END AS position,
+           (SELECT count(*)::int FROM waiting) AS total_waiting
+      FROM ranked me
+     WHERE me.referral_code = ${code}`;
+  return rows[0] ?? null;
+}
+async function countSignedUpToday(sql3) {
+  const rows = await sql3`
+    SELECT count(*)::int AS n
+      FROM early_access_signups
+     WHERE created_at >= (date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')`;
+  return rows[0]?.n ?? 0;
+}
+async function countWaiting(sql3) {
+  const rows = await sql3`SELECT count(*)::int AS n FROM early_access_signups WHERE status = 'waiting'`;
+  return rows[0]?.n ?? 0;
+}
+
+// services/auth/src/http/routes/early-access.ts
+function earlyAccessRoutes(app2, deps) {
+  app2.post("/v1/auth/early-access", async (request, reply) => {
+    const body = earlyAccessSignupRequestSchema.parse(request.body);
+    reply.header("cache-control", "no-store");
+    if (body.website !== void 0 && body.website.trim() !== "") {
+      const waiting = await countWaiting(deps.sql);
+      const decoy = {
+        code: newReferralCode(),
+        status: "waiting",
+        position: waiting + 1,
+        total_waiting: waiting + 1,
+        referral_count: 0,
+        referral_bonus_days: 0
+      };
+      reply.status(200).send(decoy);
+      return;
+    }
+    const { code, created } = await signUpForEarlyAccess(deps.sql, {
+      email: body.email,
+      interest: body.interest,
+      referredByCode: canonicalReferralCode(body.ref)
+    });
+    const standing = await findStanding(deps.sql, code);
+    if (standing === null) {
+      throw new AppError("UPSTREAM_UNAVAILABLE", "Please try again");
+    }
+    if (created && deps.ownerNotifier !== void 0) {
+      try {
+        await deps.ownerNotifier.signup({
+          email: body.email,
+          interest: body.interest,
+          position: standing.position,
+          totalWaiting: standing.total_waiting,
+          signedUpToday: await countSignedUpToday(deps.sql),
+          at: /* @__PURE__ */ new Date()
+        });
+      } catch (error63) {
+        deps.logger.warn({ reason: error63 instanceof Error ? error63.name : "unknown" }, "early-access notice skipped");
+      }
+    }
+    reply.status(200).send(standing);
+  });
+  app2.get("/v1/auth/early-access/:code", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    const code = canonicalReferralCode(request.params.code);
+    const standing = code === null ? null : await findStanding(deps.sql, code);
+    if (standing === null) {
+      throw new AppError("NOT_FOUND", "Not found");
+    }
+    reply.status(200).send(standing);
+  });
+}
+
 // services/auth/src/lib/export-budget.ts
 var DEFAULT_EXPORT_LIMITS = {
   maxBytes: 35e5,
@@ -82687,6 +82974,20 @@ function buildApp(deps) {
         "DELETE /v1/auth/me": {
           max: deps.env.PRIVACY_DELETE_RATE_LIMIT_MAX,
           timeWindow: deps.env.PRIVACY_RATE_LIMIT_WINDOW
+        },
+        // The public early-access routes: anyone can call them, so each address gets a small budget.
+        "POST /v1/auth/early-access": {
+          max: deps.env.EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX,
+          timeWindow: deps.env.EARLY_ACCESS_RATE_LIMIT_WINDOW
+        },
+        "GET /v1/auth/early-access/:code": {
+          max: deps.env.EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX,
+          timeWindow: deps.env.EARLY_ACCESS_RATE_LIMIT_WINDOW
+        },
+        // The public contact form: every message becomes an email to the owner, so the budget is small.
+        "POST /v1/auth/contact": {
+          max: deps.env.CONTACT_RATE_LIMIT_MAX,
+          timeWindow: deps.env.CONTACT_RATE_LIMIT_WINDOW
         }
       }
     },
@@ -82694,12 +82995,17 @@ function buildApp(deps) {
       meRoute(api, deps);
       exportAccountRoute(api, deps);
       deleteAccountRoute(api, deps);
+      earlyAccessRoutes(api, deps);
+      contactRoutes(api, deps);
     }
   );
   return app2;
 }
 
 // services/auth/src/env.ts
+function blankToUndefined(value2) {
+  return typeof value2 === "string" && value2.trim() === "" ? void 0 : value2;
+}
 var authServiceEnvSchema = external_exports.object({
   ...baseEnvSchema.shape,
   ...databaseEnvSchema.shape,
@@ -82719,11 +83025,219 @@ var authServiceEnvSchema = external_exports.object({
    */
   PRIVACY_EXPORT_RATE_LIMIT_MAX: external_exports.coerce.number().int().min(1).default(10),
   PRIVACY_DELETE_RATE_LIMIT_MAX: external_exports.coerce.number().int().min(1).default(3),
-  PRIVACY_RATE_LIMIT_WINDOW: rateLimitWindowSchema.default("1 hour")
+  PRIVACY_RATE_LIMIT_WINDOW: rateLimitWindowSchema.default("1 hour"),
+  /**
+   * Budgets for the public early-access routes, per client address per window. Like the privacy
+   * budgets they replace the general RATE_LIMIT_* budget on those routes, and the counters live
+   * in each function instance's memory. Sign-ups are the scarcer one: a person needs one, so thirty
+   * an hour leaves room for a shared campus address (the audience is students) while still stopping
+   * a script. Raise them if many more real people sit behind one address.
+   */
+  EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX: external_exports.coerce.number().int().min(1).default(30),
+  EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX: external_exports.coerce.number().int().min(1).default(120),
+  EARLY_ACCESS_RATE_LIMIT_WINDOW: rateLimitWindowSchema.default("1 hour"),
+  /**
+   * Optional: an email to the owner's own inbox for each new early-access sign-up, sent through
+   * Resend's HTTP API. All three of the first group must be set for it to run; with any missing it
+   * does nothing (a partly set group is reported once at start-up). It never emails the person who
+   * signed up, and a failure here never fails or slows the sign-up beyond the timeout below.
+   *
+   *   RESEND_API_KEY            a Resend API key allowed to send. A secret: set it in the host's
+   *                             environment only, never in code or a committed file.
+   *   EARLY_ACCESS_NOTIFY_FROM  a sender on a domain verified in Resend, e.g. "Atlas <hello@example.com>".
+   *   EARLY_ACCESS_NOTIFY_TO    the one inbox that receives the notices.
+   *
+   * EARLY_ACCESS_NOTIFY_DAILY_CAP is how many sign-ups per UTC day are emailed. Resend's free plan
+   * allows 100 emails a day (sent and received together) and does not queue or retry past that, so
+   * an uncapped launch-day spike could use up the allowance other mail from the same account needs.
+   * The sign-up after the cap sends one "limit reached" notice; later ones are saved, not emailed.
+   * 0 turns the sign-up notices off without removing the keys (the contact form is unaffected).
+   *
+   * The same three settings also carry the contact form (POST /v1/auth/contact), which forwards a
+   * visitor's message to the same inbox with the visitor as reply-to. With them unset the form
+   * answers 503 and tells the visitor to use the address on the Privacy page instead.
+   * CONTACT_DAILY_CAP is how many messages one function instance forwards per UTC day (0 switches the
+   * form off). The messages are not stored anywhere, so this is a per-instance count held in memory,
+   * the same trade-off as the rate limiter: it bounds the sending allowance, it is not an exact total.
+   */
+  // These are deliberately forgiving: a typo in an optional courtesy feature must never stop the
+  // auth service (and so sign-in) from starting. The addresses are checked where they are used,
+  // which turns the emails off with a warning; a bad number falls back to its default.
+  RESEND_API_KEY: external_exports.preprocess(blankToUndefined, external_exports.string().trim().max(500).optional()),
+  EARLY_ACCESS_NOTIFY_FROM: external_exports.preprocess(blankToUndefined, external_exports.string().trim().max(200).optional()),
+  EARLY_ACCESS_NOTIFY_TO: external_exports.preprocess(blankToUndefined, external_exports.string().trim().max(320).optional()),
+  EARLY_ACCESS_NOTIFY_DAILY_CAP: external_exports.coerce.number().int().min(0).max(1e5).catch(40).default(40),
+  CONTACT_DAILY_CAP: external_exports.coerce.number().int().min(0).max(1e5).catch(20).default(20),
+  EARLY_ACCESS_NOTIFY_TIMEOUT_MS: external_exports.coerce.number().int().min(250).max(1e4).catch(2500).default(2500),
+  /**
+   * Budget for the public contact route, per client address per window. It replaces (does not add
+   * to) the general RATE_LIMIT_* budget on that route; counters live in each function instance's
+   * memory. Five an hour is plenty for a person writing to us and small for a script.
+   */
+  CONTACT_RATE_LIMIT_MAX: external_exports.coerce.number().int().min(1).default(5),
+  CONTACT_RATE_LIMIT_WINDOW: rateLimitWindowSchema.default("1 hour")
 });
 function loadAuthServiceEnv(source = process.env) {
   const normalized = { ...source, PORT: source.PORT ?? source.AUTH_SERVICE_PORT };
   return loadEnv("auth-service", authServiceEnvSchema, normalized);
+}
+
+// services/auth/src/lib/owner-notify.ts
+var RESEND_EMAILS_URL = "https://api.resend.com/emails";
+var emailSchema = external_exports.string().email();
+var SENDER = /^(?:[^<>\r\n]{0,100}<([^<>\s]+)>|([^<>\s]+))$/;
+function isValidSender(from) {
+  const match = SENDER.exec(from);
+  const address = match?.[1] ?? match?.[2];
+  return address !== void 0 && emailSchema.safeParse(address).success;
+}
+function notifierConfigFromEnv(env2, logger2) {
+  const apiKey = env2.RESEND_API_KEY;
+  const from = env2.EARLY_ACCESS_NOTIFY_FROM;
+  const to = env2.EARLY_ACCESS_NOTIFY_TO;
+  const present = [apiKey, from, to].filter((value2) => value2 !== void 0).length;
+  if (present === 0) return void 0;
+  if (apiKey === void 0 || from === void 0 || to === void 0) {
+    const missing = [
+      apiKey === void 0 ? "RESEND_API_KEY" : null,
+      from === void 0 ? "EARLY_ACCESS_NOTIFY_FROM" : null,
+      to === void 0 ? "EARLY_ACCESS_NOTIFY_TO" : null
+    ].filter((name) => name !== null);
+    logger2?.warn({ missing }, "owner emails are off: the settings are incomplete");
+    return void 0;
+  }
+  if (!isValidSender(from) || !emailSchema.safeParse(to).success) {
+    const invalid2 = [
+      isValidSender(from) ? null : "EARLY_ACCESS_NOTIFY_FROM",
+      emailSchema.safeParse(to).success ? null : "EARLY_ACCESS_NOTIFY_TO"
+    ].filter((name) => name !== null);
+    logger2?.warn({ invalid: invalid2 }, "owner emails are off: an address setting is not a valid email");
+    return void 0;
+  }
+  return {
+    apiKey,
+    from,
+    to,
+    signupDailyCap: env2.EARLY_ACCESS_NOTIFY_DAILY_CAP,
+    contactDailyCap: env2.CONTACT_DAILY_CAP,
+    timeoutMs: env2.EARLY_ACCESS_NOTIFY_TIMEOUT_MS
+  };
+}
+function signupEmail(notice) {
+  const place = notice.position === null ? "no longer waiting" : `#${notice.position} of ${notice.totalWaiting} waiting`;
+  return {
+    // No address in the subject: subjects show up in lock-screen notifications and mail previews.
+    subject: notice.position === null ? "Atlas waitlist: new sign-up" : `Atlas waitlist: sign-up #${notice.position}`,
+    text: [
+      "A new person joined the Atlas early-access list.",
+      "",
+      `Email:    ${notice.email}`,
+      `Role:     ${notice.interest}`,
+      `Place:    ${place}`,
+      `Time:     ${notice.at.toISOString()} (UTC)`,
+      "",
+      "This copy is for you only. Atlas sent nothing to this person.",
+      "The whole list, in order, is in the early_access_signups table."
+    ].join("\n")
+  };
+}
+function capReachedEmail(cap) {
+  return {
+    subject: "Atlas waitlist: daily email limit reached",
+    text: [
+      `${cap} sign-ups have been emailed to you so far today (UTC).`,
+      "",
+      "Sign-ups after this one are still saved, but they will not be emailed today. The cap keeps a",
+      "busy day from using up the sending allowance your Resend account needs for other mail.",
+      "The whole list, in order, is in the early_access_signups table.",
+      "",
+      "To change the cap, set EARLY_ACCESS_NOTIFY_DAILY_CAP on the backend project."
+    ].join("\n")
+  };
+}
+var SUBJECT_NAME_MAX = 60;
+function subjectLabel(name) {
+  const oneLine = (name ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  if (oneLine === "") return "a visitor";
+  return oneLine.length > SUBJECT_NAME_MAX ? `${oneLine.slice(0, SUBJECT_NAME_MAX - 1)}\u2026` : oneLine;
+}
+function contactEmail(notice) {
+  return {
+    subject: `Atlas contact: ${subjectLabel(notice.name)}`,
+    text: [
+      "Someone sent a message through the Atlas contact form.",
+      "",
+      `Name:     ${notice.name === void 0 || notice.name === "" ? "(not given)" : notice.name}`,
+      `Email:    ${notice.email}`,
+      `Time:     ${notice.at.toISOString()} (UTC)`,
+      "",
+      "Reply to this email and your reply goes to the address above. Atlas did not verify that the",
+      "person owns it, so treat links and requests in the message the way you would from any stranger.",
+      "",
+      "--- message ---",
+      notice.message,
+      "--- end of message ---"
+    ].join("\n")
+  };
+}
+function createOwnerNotifier(options) {
+  const { config: config2, logger: logger2 } = options;
+  const doFetch = options.fetchImpl ?? fetch;
+  let contactDay = "";
+  let contactCount = 0;
+  async function send(kind, message2) {
+    try {
+      const response = await doFetch(RESEND_EMAILS_URL, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${config2.apiKey}`,
+          "content-type": "application/json",
+          // Resend can answer a client with no User-Agent with a 403 (code 1010).
+          "user-agent": "atlas-auth-service/1.0"
+        },
+        body: JSON.stringify({
+          from: config2.from,
+          to: [config2.to],
+          subject: message2.subject,
+          text: message2.text,
+          ...message2.replyTo === void 0 ? {} : { reply_to: [message2.replyTo] }
+        }),
+        signal: AbortSignal.timeout(config2.timeoutMs)
+      });
+      if (!response.ok) {
+        logger2.warn({ kind, status: response.status }, "owner email was not accepted");
+        return false;
+      }
+      return true;
+    } catch (error63) {
+      const reason = error63 instanceof Error ? error63.name : "unknown";
+      logger2.warn({ kind, reason }, "owner email could not be sent");
+      return false;
+    }
+  }
+  return {
+    async signup(notice) {
+      if (config2.signupDailyCap === 0) return;
+      if (notice.signedUpToday > config2.signupDailyCap + 1) return;
+      await send(
+        "signup",
+        notice.signedUpToday === config2.signupDailyCap + 1 ? capReachedEmail(config2.signupDailyCap) : signupEmail(notice)
+      );
+    },
+    async contact(notice) {
+      if (config2.contactDailyCap === 0) return "unavailable";
+      if (!emailSchema.safeParse(notice.email).success) return "failed";
+      const day = notice.at.toISOString().slice(0, 10);
+      if (day !== contactDay) {
+        contactDay = day;
+        contactCount = 0;
+      }
+      if (contactCount >= config2.contactDailyCap) return "limited";
+      contactCount += 1;
+      const { subject, text: text4 } = contactEmail(notice);
+      return await send("contact", { subject, text: text4, replyTo: notice.email }) ? "sent" : "failed";
+    }
+  };
 }
 
 // services/auth/src/index.ts
@@ -82736,7 +83250,17 @@ var { options: storageOptions, warning: storageWarning } = storageOptionsFromEnv
 if (storageWarning) logger.warn(storageWarning);
 var storage = createStorage(storageOptions);
 var tokenVerifier = createTokenVerifierConfig(env);
-var app = buildApp({ db, sql: sql2, env, logger, tokenVerifier, storage });
+var notifierConfig = notifierConfigFromEnv(env, logger);
+var ownerNotifier = notifierConfig === void 0 ? void 0 : createOwnerNotifier({ config: notifierConfig, logger });
+var app = buildApp({
+  db,
+  sql: sql2,
+  env,
+  logger,
+  tokenVerifier,
+  storage,
+  ...ownerNotifier === void 0 ? {} : { ownerNotifier }
+});
 var index_default = createVercelHandler(app);
 if (!process.env.VERCEL) {
   const shutdown = async (signal) => {

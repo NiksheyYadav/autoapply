@@ -176,6 +176,44 @@ Request:
 ```
 `enabled` is optional: a new source starts enabled, an existing one keeps its state. Returns the source, `201` when created and `200` when updated. `400` for an unknown provider, a token outside the charset, or a blank or over-long name. `409 CONFLICT` if another board of the same provider already uses the company name (postings are retired per provider and company, so two such boards would retire each other's postings).
 
+## Early access (auth-service, public, no token)
+The waitlist behind `/early-access`. Neither route needs an account and neither is a way into the product: it only records an address and says where it stands in line. Both answer `Cache-Control: no-store`. Rate limits are per address and separate for the two routes (`EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX`, `EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX`, `EARLY_ACCESS_RATE_LIMIT_WINDOW`; `429` when exceeded). Atlas sends **nothing to the address**. Optionally (all of `RESEND_API_KEY`, `EARLY_ACCESS_NOTIFY_FROM` and `EARLY_ACCESS_NOTIFY_TO` set), each *new* address also sends one plain-text notice to the owner's own inbox through Resend: only the call that inserted the row sends it, it is bounded by `EARLY_ACCESS_NOTIFY_TIMEOUT_MS`, it is capped per UTC day by `EARLY_ACCESS_NOTIFY_DAILY_CAP`, and a failure never changes the response (the sign-up is already saved). The logs carry a status code or an error name, never the address or the key. `EARLY_ACCESS_NOTIFY_DAILY_CAP=0` turns only these notices off; the same three settings also carry the contact form below.
+
+### POST /v1/auth/early-access
+Request (strict: any other key is a `400`):
+```json
+{ "email": "a@example.com", "interest": "job_seeker", "consent": true, "ref": "K7M2QX9A" }
+```
+`interest` is `job_seeker`, `student`, `university` or `other`. `consent` must be literally `true`. `ref` is optional, and a code that is malformed or that nobody holds is ignored, not reported. `website` is a honeypot the page never shows: if it is filled in, the answer looks like a success and nothing is stored. A body that is not JSON is `415`, one over the size limit `413`.
+
+Response `200`, the same shape for a new address and one already on the list:
+```json
+{ "code": "K7M2QX9A", "status": "waiting", "position": 12, "total_waiting": 340, "referral_count": 0, "referral_bonus_days": 0 }
+```
+`status` is `waiting`, `invited` or `joined`; `position` is `null` unless `waiting`. Re-submitting an address returns that address's own row unchanged (referrer, answer and place never move), which is what makes it idempotent. The trade-off: because Atlas cannot yet verify who owns an address, anyone who submits an address sees that address's place and share code (never the address itself).
+
+### GET /v1/auth/early-access/{code}
+The same body for a person's code. `404` for a code that is unknown and for one that is not shaped like a code (8 characters from `23456789ABCDEFGHJKMNPQRSTVWXYZ`, case-insensitive), with the same answer for both.
+
+Position rule, computed in SQL: only `waiting` rows are in line; a row's rank time is its `created_at`, so the line is strictly by sign-up time, ties by `signup_id`. (Referral credit, one day per person who joined with a code up to `MAX_REFERRAL_BONUS_DAYS`, exists behind `REFERRAL_CREDIT_ENABLED`, which is off for launch; while it is off `referral_bonus_days` is always `0`. `referral_count` still counts.)
+
+## Contact form (auth-service, public, no token)
+### POST /v1/auth/contact
+The form behind `/contact`. It forwards one message to the owner's own inbox through Resend (the same three settings as the sign-up notice: `RESEND_API_KEY`, `EARLY_ACCESS_NOTIFY_FROM`, `EARLY_ACCESS_NOTIFY_TO`) with the visitor as `reply_to`, so replying from that inbox goes to the visitor. Atlas sends **nothing to the visitor**, and the message is **not stored**: it is forwarded and forgotten, which is why a failed send is an error the page shows and never a pretend success.
+
+Request (strict: any other key, such as `to`, `from`, `subject` or `reply_to`, is a `400`, so nothing a client sends can reach a mail field):
+```json
+{ "name": "Asha Rao", "email": "asha@example.com", "message": "Hello, how do I delete my account?" }
+```
+`name` is optional (one line, at most 100 characters). `email` is trimmed and lower-cased and must be a real-looking address (at most 254 characters). `message` is trimmed, 10 to 2000 characters, and may hold line breaks and tabs but no other control character (NUL included). `website` is a honeypot the page never shows: if it is filled in, the answer looks like a success and nothing is sent. A body that is not JSON is `415`, one over the size limit `413`. The answer is `Cache-Control: no-store`.
+
+Response `200`: `{ "ok": true }`, only once Resend accepted the email. Otherwise:
+- `400 VALIDATION_ERROR`: the body did not pass the rules above (the error does not echo the input).
+- `429 RATE_LIMITED`: this address sent more than `CONTACT_RATE_LIMIT_MAX` messages (default 5) in `CONTACT_RATE_LIMIT_WINDOW` (default `1 hour`), or `CONTACT_DAILY_CAP` messages (default 20 per UTC day) were already forwarded by this function instance.
+- `503 UPSTREAM_UNAVAILABLE`: no mail provider is configured, `CONTACT_DAILY_CAP=0`, or Resend refused or could not be reached. The page keeps what the visitor typed and says it was not sent.
+
+The owner's email has the subject `Atlas contact: <name or "a visitor">` (never the address), a plain-text body with the name, address, time and the message verbatim, and says the address was not verified. The logs carry a status code or an error name, never the address or the text. The daily cap is a per-instance count held in memory (there is no table to count messages in), like the rate limiter: it bounds the sending allowance, it is not an exact total.
+
 ## Validation rules
 - Use Pydantic / Zod schemas at all boundaries.
 - Reject invalid connector payloads early.

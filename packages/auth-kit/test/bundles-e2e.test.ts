@@ -179,6 +179,14 @@ describe.skipIf(!testDatabaseUrl)('the committed deploy bundles, booted for real
   // date) means a new route that forgets its authentication preHandler fails here.
   it('every route of every bundle other than /health and /metrics turns an anonymous caller and a forged token away', async () => {
     const probes = new Set(['/health', '/metrics']);
+    // The only routes that are public ON PURPOSE, written out exactly. Adding a route here is a
+    // decision: it takes the "needs a signed-in caller" guarantee away from it. Each one is checked
+    // below at its real boundary instead (rejected input never reaches the database), and an entry
+    // that no bundle serves any more fails the test, so this list cannot go stale.
+    // POST /v1/auth/contact is the signed-out contact form: it forwards a visitor's message to the owner's inbox, so
+    // it has its own strict schema, honeypot and rate limit, and an empty body is a 400 before anything is sent.
+    const publicRoutes = new Set(['POST /v1/auth/early-access', 'GET /v1/auth/early-access/:code', 'POST /v1/auth/contact']);
+    const publicSeen: string[] = [];
     const boundary = 'anonymous-boundary';
     let checked = 0;
     for (const service of SERVICES) {
@@ -186,6 +194,16 @@ describe.skipIf(!testDatabaseUrl)('the committed deploy bundles, booted for real
       expect(routes.length, `${service} has routes to check`).toBeGreaterThan(0);
       for (const { method, path } of routes) {
         const url = path.replace(/:\w+/g, () => randomUUID());
+        if (publicRoutes.has(`${method} ${path}`)) {
+          publicSeen.push(`${method} ${path}`);
+          for (const bearer of [undefined, 'not.a.token']) {
+            const response = await call(service, url, { method, body: method === 'GET' ? undefined : '{}', headers: { 'content-type': 'application/json', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) } });
+            // Not a 401 (public), and refused on its own terms: bad input is a 400, a code that cannot exist is a 404.
+            expect(response.status, `${service} ${method} ${path} ${bearer ? 'with a forged token' : 'anonymously'}`).toBe(method === 'GET' ? 404 : 400);
+          }
+          checked += 1;
+          continue;
+        }
         const isUpload = method === 'POST' && path === '/v1/resumes';
         const body = method === 'GET' ? undefined : isUpload ? `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.txt"\r\nContent-Type: text/plain\r\n\r\nhi\r\n--${boundary}--\r\n` : '{}';
         const headers = { 'content-type': isUpload ? `multipart/form-data; boundary=${boundary}` : 'application/json' };
@@ -197,6 +215,7 @@ describe.skipIf(!testDatabaseUrl)('the committed deploy bundles, booted for real
       }
     }
     expect(checked).toBeGreaterThan(25);
+    expect(publicSeen.sort(), 'every intentionally public route exists, and nothing else is public').toEqual([...publicRoutes].sort());
   });
 
   it('auth: GET /v1/auth/me returns the signed-in user, and the export works', async () => {

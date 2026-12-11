@@ -18,9 +18,12 @@ import {
 } from '@atlas/observability';
 import type { AuthServiceEnv } from './env.js';
 import { deleteAccountRoute } from './http/routes/delete-account.js';
+import { contactRoutes } from './http/routes/contact.js';
+import { earlyAccessRoutes } from './http/routes/early-access.js';
 import { exportAccountRoute } from './http/routes/export-account.js';
 import { healthRoute } from './http/routes/health.js';
 import { meRoute } from './http/routes/me.js';
+import type { OwnerNotifier } from './lib/owner-notify.js';
 import type { ExportLimits } from './lib/export-budget.js';
 
 export interface AppDeps {
@@ -33,6 +36,11 @@ export interface AppDeps {
   storage: StorageDriver;
   /** Size bounds for the account export. Tests shrink them; production uses the defaults. */
   exportLimits?: ExportLimits;
+  /**
+   * Emails the owner about new early-access sign-ups and forwards contact-form messages. Absent (the
+   * default) means no email is sent and the contact form answers 503.
+   */
+  ownerNotifier?: OwnerNotifier;
 }
 
 const STATUS_TO_CODE: Partial<Record<number, ErrorCode>> = {
@@ -130,12 +138,28 @@ export function buildApp(deps: AppDeps): FastifyInstance {
           max: deps.env.PRIVACY_DELETE_RATE_LIMIT_MAX,
           timeWindow: deps.env.PRIVACY_RATE_LIMIT_WINDOW,
         },
+        // The public early-access routes: anyone can call them, so each address gets a small budget.
+        'POST /v1/auth/early-access': {
+          max: deps.env.EARLY_ACCESS_SIGNUP_RATE_LIMIT_MAX,
+          timeWindow: deps.env.EARLY_ACCESS_RATE_LIMIT_WINDOW,
+        },
+        'GET /v1/auth/early-access/:code': {
+          max: deps.env.EARLY_ACCESS_LOOKUP_RATE_LIMIT_MAX,
+          timeWindow: deps.env.EARLY_ACCESS_RATE_LIMIT_WINDOW,
+        },
+        // The public contact form: every message becomes an email to the owner, so the budget is small.
+        'POST /v1/auth/contact': {
+          max: deps.env.CONTACT_RATE_LIMIT_MAX,
+          timeWindow: deps.env.CONTACT_RATE_LIMIT_WINDOW,
+        },
       },
     },
     (api) => {
       meRoute(api, deps);
       exportAccountRoute(api, deps);
       deleteAccountRoute(api, deps);
+      earlyAccessRoutes(api, deps);
+      contactRoutes(api, deps);
     },
   );
 
