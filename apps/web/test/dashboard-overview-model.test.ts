@@ -319,6 +319,12 @@ describe('next step copy', () => {
     expect(NEXT_STEP_COPY['await-matches'].href).toBe('/dashboard/resume');
   });
 
+  it('describes where matches come from the same way on the upload and the no-matches steps (docs/16: jobs are ingested first)', () => {
+    expect(NEXT_STEP_COPY['upload-resume'].body).toContain('the jobs it has ingested');
+    expect(NEXT_STEP_COPY['await-matches'].body).toContain('the jobs it has ingested');
+    for (const kind of kinds) expect(NEXT_STEP_COPY[kind].body).not.toContain('open jobs');
+  });
+
   it.each(kinds)('%s has a title and a body', (kind) => {
     expect(NEXT_STEP_COPY[kind].title.trim()).not.toBe('');
     expect(NEXT_STEP_COPY[kind].body.trim()).not.toBe('');

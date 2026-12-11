@@ -211,7 +211,8 @@ export default function DashboardOverviewPage() {
             value={atsScore !== null ? String(atsScore) : '—'}
             valueNote={atsScore === null ? (resumeCount === 0 ? 'No resume yet' : 'Not scored yet') : undefined}
             hint={
-              resumes.data
+              // After a failed refetch the hook still holds the old list, so an error falls back to the neutral hint.
+              resumes.data && !resumes.error
                 ? resumeCount === 0
                   ? 'Upload a resume to start'
                   : `${formatCountLabel(resumeCount, resumesHaveMore, 'resume', 'resumes')} on file`

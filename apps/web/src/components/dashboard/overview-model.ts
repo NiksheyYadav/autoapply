@@ -94,7 +94,7 @@ export interface NextStep {
 export const NEXT_STEP_COPY: Record<NextStepKind, Omit<NextStep, 'kind'>> = {
   'upload-resume': {
     title: 'Upload your resume',
-    body: 'Atlas gives your resume an ATS score and matches it against open jobs. Start by uploading one.',
+    body: 'Atlas gives your resume an ATS score and matches it against the jobs it has ingested. Start by uploading one.',
     href: '/dashboard/resume',
     cta: 'Upload a resume',
   },

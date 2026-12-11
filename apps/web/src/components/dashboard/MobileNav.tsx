@@ -53,10 +53,16 @@ export function MobileNav() {
       }
       if (event.key !== 'Tab') return;
       const panel = panelRef.current;
-      const controls = panel?.querySelectorAll<HTMLElement>(FOCUSABLE);
-      const first = controls?.[0];
-      const last = controls?.[controls.length - 1];
-      if (panel === null || panel === undefined || first === undefined || last === undefined) return;
+      if (panel === null) return;
+      // The wrapper is `md:hidden`, so a drawer left open while the viewport widens (resize, rotating a phone)
+      // is display:none while `open` stays true. Its controls cannot take focus then, so trapping would swallow
+      // every Tab on the page. getClientRects is empty for a hidden panel; offsetParent would not do, because
+      // the panel is position:fixed and its offsetParent is always null.
+      if (panel.getClientRects().length === 0) return;
+      const controls = panel.querySelectorAll<HTMLElement>(FOCUSABLE);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (first === undefined || last === undefined) return;
       const active = document.activeElement;
       if (active === null || !panel.contains(active)) {
         // Focus is outside the drawer (for example on <body>): pull it back in.
