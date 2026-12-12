@@ -17,6 +17,8 @@ export default tseslint.config(
       // The launch video (marketing/launch-video) is standalone browser + Node tooling, not part of
       // the TypeScript monorepo: its scripts use browser globals and CommonJS on purpose.
       'marketing/**',
+      // Agent worktrees (.claude/worktrees/) and local Claude config are not repo source.
+      '.claude/**',
     ],
   },
   eslint.configs.recommended,
