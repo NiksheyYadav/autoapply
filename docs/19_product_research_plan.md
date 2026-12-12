@@ -56,7 +56,7 @@ The Obsidian design system stays: tokens and components are in `packages/ui` and
 - **Match card: score, reasons, gaps.** Show the score, the reasons, and the skills the job lists that the profile lacks (A12). Do not present the number as more precise than a two-part heuristic can support; say it is a heuristic comparison of listed skills and experience, which `scorer.ts` documents in its header.
 - **Tracker as a pipeline.** Group applications by lifecycle status (the order already exists in `apps/web/src/components/applications/view-model.ts`) and show a next-action chip derived from status and last update (A13).
 - **Empty, loading and error states.** `apps/web/src/components/dashboard/SkeletonGroup.tsx` and `apps/web/src/components/dashboard/ResourceError.tsx` exist. Every page should have an empty state with one clear next step (A23).
-- **Accessibility.** ARIA attributes appear in 29 files under `apps/web/src` (counted by search, not an audit). A real pass needs keyboard order, labels, contrast and focus checks, with tool output attached if a score is quoted (A23).
+- **Accessibility.** ARIA attributes or roles appear in 29 files under `apps/web/src` (counted by search, not an audit). A real pass needs keyboard order, labels, contrast and focus checks, with tool output attached if a score is quoted (A23).
 
 Market observation, weak evidence: two vendor blogs describe comparable products as organizing around a pipeline view of applications and around match explanations. They are marketing pages from companies that sell such tools, give no method, and are cited only as a hint about what users may expect, not as proof of what they want:
 
