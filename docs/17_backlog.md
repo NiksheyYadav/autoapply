@@ -4,7 +4,7 @@ Ordered by priority. Autopilot takes the first `todo` item in Tier A, then Tier 
 
 Status values: `todo`, `in-progress`, `blocked`, `done`.
 
-Evidence below comes from `docs/15_progress_report.md` and a baseline run on 2026-11-17 (typecheck clean, lint clean, 1275 tests passed and 429 skipped).
+Evidence below comes from `docs/15_progress.md` (the current status document; `docs/15_progress_report.md` is superseded) and a baseline run on 2026-11-17 (typecheck clean, lint clean, 1275 tests passed and 429 skipped; that is the count without a database, see `docs/15_progress.md`). The research behind the A12 onward items is in `docs/19_product_research_plan.md`. Sizes: S is under a day, M is one to three days, L is more.
 
 ## Tier A — autopilot may implement
 
@@ -16,7 +16,7 @@ Done when: each slice passes web typecheck and build with the CI env vars, has t
 
 ### A11 — Product, design and architecture research plan (owner priority 2)
 
-Status: `todo`
+Status: `done` (paper: `docs/19_product_research_plan.md`; the owner reviews it once and answers the Tier C questions at the end of this file)
 Docs only. Study the product as it exists in the repo plus current practice for comparable products (job discovery, matching, application tracking, referrals, resume optimization). Produce: what is missing for a full product, UX and design direction, architecture and system-design improvements, a security and reliability review, and a prioritised list of new backlog items with sizes. Cite sources. Ends with "owner decision needed" only where a Tier C choice is involved.
 Done when: the paper is in `docs/` and the new backlog items are added under Tier A or B.
 
@@ -59,17 +59,17 @@ Status: `todo`
 Order: matching, applications, referrals, outreach, learning, analytics, jobs, profile. Each run takes the next service that has no validation tests for its public routes and marks it here.
 Done so far: none.
 
-### A7 — Options paper: where do the workers run?
+### A7 — Options paper: where does event draining run?
 
 Status: `todo`
-Gap 1 in `docs/15`: event-driven workers need a persistent process and a real broker, and Vercel provides neither.
-Done when: `docs/` has a short options paper comparing RabbitMQ plus a persistent worker host against cron-triggered polling endpoints, grounded in how the worker code is actually written, with costs, risks, and a clear "owner decision needed" ending. Docs only. It does not decide.
+Partly stale premise: gap 1 in `docs/15_progress.md` is now partly answered. Events already drain from a GitHub Actions schedule every five minutes (`.github/workflows/drain-events.yml`), calling the drain routes in `services/matching`, `services/referrals`, `services/learning` and `services/analytics`. What is left open is whether that stays the long-term answer.
+Done when: `docs/` has a short options paper comparing three options, grounded in the worker code (`services/*/src/worker.ts`) and the drain routes: (1) keep the Actions drain, including its 60-day inactivity disable and delay under load; (2) Vercel cron, which the workflow header says needs a plan with sub-daily crons; (3) RabbitMQ plus a persistent worker host. With costs, risks, and a clear "owner decision needed" ending. Docs only. It does not decide.
 
-### A8 — Options paper: transactional outbox
+### A8 — Outbox hardening paper
 
 Status: `todo`
-Gap 2 in `docs/15`: a broker failure after the database commit loses the event permanently.
-Done when: a docs-only options paper lists the routes affected, a schema sketch, the relay design, and migration impact, and ends with "owner decision needed".
+Stale premise replaced: the transactional outbox exists (`packages/db/migrations/0003_add_event_outbox.sql`, `packages/messaging/src/postgres-broker.ts`, drain routes in matching, referrals, learning and analytics, `.github/workflows/drain-events.yml` every five minutes). The open question is what the outbox still lacks.
+Done when: a docs-only paper covers, with file evidence for each: drain latency (five-minute schedule, so events are minutes old), retries (default five, `MESSAGING_MAX_RETRIES`, backoff, 90 s lease), dead letters (rows with status `dead`: no read endpoint and no metric today), whether any run lock is needed (delivery claims use `FOR UPDATE SKIP LOCKED`; the job ingestion run has no lock, see `docs/15_progress.md`), and retention (seven days). It ends with "owner decision needed" only where a Tier C choice is involved. Docs only.
 
 ### A9 — Bring `docs/09_security_model.md` in line with today's auth
 
@@ -77,30 +77,148 @@ Status: `todo`
 The document still describes the pre-Supabase design.
 Done when: it describes what exists now (Supabase Auth, JWKS verification through `@atlas/auth-kit`, `/me` permission lookup). Things not implemented, such as MFA, lockout, and platform-level admin, are marked as not implemented. It does not claim migration phase 6 is done.
 
+### A12 — Match explanation v2
+
+Status: `todo`
+Size: M. Today `scoreMatch` in `services/matching/src/lib/scorer.ts` returns a score, up to five reason strings and skill gaps, and weighs skill overlap 70% and experience fit 30% internally without returning the parts. `job_scores` stores `reasons` and `skill_gaps` but the recommendation response (`jobRecommendationSchema` in `packages/types/src/job.ts`) carries only job, score and reasons, and the web card (`apps/web/src/components/jobs/JobMatchSummary.tsx`) shows the score and reasons only. This item may change `packages/types` (the recommendation schema), because it says so.
+Done when: the scorer returns a per-component breakdown (skill overlap, experience fit, with their weights) and stays a pure function with tests; `skill_gaps` is returned in the recommendation response and shown on the web match card next to the reasons; `node scripts/bundle-backend.mjs` output is committed. Persisting the breakdown needs a column on `job_scores`, which is part of B9; until then the web shows reasons and gaps only. `MODEL_VERSION` is bumped only if the score itself changes.
+
+### A13 — Application tracker v2 (no-migration slice)
+
+Status: `todo`
+Size: M. The tracker (`apps/web/src/app/dashboard/applications/page.tsx`, `apps/web/src/components/applications/view-model.ts`) is a status-filtered list. The `applications` table has no next-action, due-date or notes column (`packages/db/src/schema/applications.ts`), and the status-event `note` is only accepted with a status change, so those fields need B9.
+Done when: the tracker shows a pipeline grouped by lifecycle status and a next-action chip derived only from existing data (current status and `last_event_at`, for example "no update for N days"), with unit tests for the derivation, empty and loading states, and web typecheck and build passing with the CI env vars. Due dates and notes are B9.
+
+### A14 — Profile preferences as filters (no-migration slice)
+
+Status: `todo`
+Size: S. There is no stored preferences field for a user (`packages/db/src/schema/identity.ts` has none on `users`). The jobs and recommendations APIs already take `location` and `remote_type` filters (`packages/types/src/api.ts`, `services/jobs/src/repo/jobs.ts`), and the parsed profile carries a `location` (`packages/types/src/profile.ts`).
+Done when: the web lets the user pick target location and work mode, applies them as the existing `location` and `remote_type` query parameters on the recommendations call, and defaults location from the parsed profile when present; the choice lives in the URL or browser storage, not the database. Target roles and server-side persistence are B9.
+
+### A15 — Job filters (no-migration slice)
+
+Status: `todo`
+Size: M. `apps/web/src/app/dashboard/jobs/page.tsx` lists jobs without filter controls, although `services/jobs/src/repo/jobs.ts` already filters by location and remote type. There is no text search (no full-text or trigram index anywhere in `packages/db`), and no saved-search table.
+Done when: the jobs page has location and work-mode filter controls wired to the existing query parameters, with empty and loading states and tests for the query building. A title or keyword search needs a service change (an `ilike` on title is the smallest step, Tier A if it needs no migration) and is listed in the PR if included. Saved searches need a table and are B9.
+
+### A17 — Outreach follow-up reminders (drafts only)
+
+Status: `todo`
+Size: M. Outreach is drafts only: `OUTREACH_DELIVERY_ENABLED` defaults to false (`services/outreach/src/env.ts`) and "I sent this" is recorded by `services/outreach/src/http/routes/mark-message-sent.ts`. Messages have `sent_at` (`packages/db/src/schema/applications.ts`).
+Done when: the messages page flags messages marked sent more than N days ago with no later message to the same contact, and offers a follow-up draft through the existing drafter (`services/outreach/src/lib/drafter.ts`). Nothing is delivered, and `OUTREACH_DELIVERY_ENABLED` stays unset in every file this PR touches. Tests cover the date logic.
+
+### A18 — Resume check export and upload history (no-migration slice)
+
+Status: `todo`
+Size: M. `POST /v1/resumes/:id/optimize` is stateless and stores nothing (`services/profile/src/http/routes/optimize-resume.ts`); there is no rewriting step, so there is no tailored resume text to export. Each upload is its own `resumes` row, listed by `services/profile/src/http/routes/list-resumes.ts`.
+Done when: the web can download the optimization report for a job (keyword match, bullet findings, recommendations) as a text or Markdown file made in the browser, and the resume page shows the user's uploads as a dated version list with each one's ATS score. A stored tailored variant is B9 and waits on a rewriting step that does not exist (and on the B8 decision).
+
+### A20 — Outbox backlog metrics and dead-letter visibility
+
+Status: `todo`
+Size: S. The drain routes return only what one drain did (`processed`, `failed`, `dead`, `purged`, `duration_ms`; `services/matching/src/http/routes/drain.ts`). Nothing reports how many deliveries are pending or dead, or how old the oldest pending one is. Dead rows are indexed (`event_deliveries_dead_idx` in `packages/db/migrations/0003_add_event_outbox.sql`) but no code reads them out.
+Done when: the broker exposes a read-only stats call (pending count, dead count, oldest pending age per consumer), the drain response or `/metrics` includes it, and tests cover it against the DB-backed suite. No schema change. `node scripts/bundle-backend.mjs` output is committed.
+
+### A21 — Content-Security-Policy in report-only mode for `apps/web`
+
+Status: `todo`
+Size: S. `apps/web/next.config.ts` sends `Content-Security-Policy: frame-ancestors 'none'` and no other CSP (break report finding 18 in `docs/17_break_report.md`).
+Done when: a `Content-Security-Policy-Report-Only` header with a full policy is added for the web app, the existing enforced `frame-ancestors` header is unchanged, and the PR lists what the policy would have blocked on a local production build. No enforcement in this item.
+
+### A22 — `CORS_ORIGINS` must not be `*` in production
+
+Status: `todo`
+Size: S. Break report finding 5 (`docs/17_break_report.md`) is still marked Open as of this run, and `corsOriginsSchema` in `packages/config/src/env.ts` accepts `*` in every environment. The finding says the live preview may rely on `*`, so the owner has to confirm the real web origin first (Tier C question 3 below). Do not start until the owner has answered it in this file.
+Done when: boot refuses `*` when `NODE_ENV` is `production`, with a test in `packages/config/test`; `docs/17_break_report.md` finding 5 is updated; `node scripts/bundle-backend.mjs` output is committed.
+
+### A23 — Accessibility and empty-state audit
+
+Status: `todo`
+Size: M. Runs after A10, which owns the shell and home. Covers the other dashboard pages under `apps/web/src/app/dashboard`.
+Done when: each page has a loading state, an empty state with one clear next step, keyboard focus order and labelled controls checked, and the PR lists what was checked and how (no accessibility score is claimed unless a tool was run and its output is attached).
+
+### A24 — Rate limit by user id as well as IP
+
+Status: `todo`
+Size: M. The limiter keys by IP only (`packages/observability/src/rate-limit.ts`; `docs/15_progress.md` notes one noisy user on a shared address can exhaust it for the rest).
+Done when: authenticated requests are limited per user id in addition to the per-IP limit, unauthenticated requests keep the IP key, the keying is covered by tests, and `node scripts/bundle-backend.mjs` output is committed. The in-memory, per-instance store stays (a shared store is B4).
+
+Ids A16 and A19 are not used: the planned A16 (user-owned referral contacts) needs a migration and is B10, and the planned A19 was finishing A9, which stays A9.
+
 ## Tier B — prepare a PR, label it Unverified
 
 ### B1 — Run the DB-backed tests in CI
 
-Status: `todo`
-51 tests are skipped because no Postgres is wired into the CI job.
-Done when: `.github/workflows/ci.yml` has a Postgres service and sets `ATLAS_TEST_DATABASE_URL`, and the PR reports what the skipped suites did on the PR's own CI run. The sandbox has no database, so the CI run is the only evidence. If suites need Supabase-specific SQL, say so and stop short of guessing.
+Status: `done`
+Confirmed on 2026-12-12 by reading the repo: `.github/workflows/ci.yml` has a Postgres service and sets `ATLAS_TEST_DATABASE_URL`, and `docs/15_progress.md` records 1,704 tests passing with 0 skipped on a database prepared by `scripts/ci/setup-test-db.sh`, with a green GitHub Actions run (Last verified 2026-10-27; not re-run here). Residual: the Supabase-specific behavior that the stub schema does not model is B7.
 
-### B2 — Platform-level admin role
+### B2 — Platform-level admin role (reduced)
 
 Status: `todo`
-Gap 3 in `docs/15`. Touches the permissions model, so the first PR is a short design note only. Implementation waits for the owner's go-ahead written under this item.
+Mostly stale. `PLATFORM_ADMIN_USER_IDS` already gates job ingestion, the shared contacts directory and cross-tenant learning metrics (`packages/auth-kit/src/platform-admin.ts`, used in `services/jobs`, `services/referrals`, `services/learning`). What remains is that the allowlist is an environment variable, not a stored role.
+Done when: the first PR is a short design note on whether a stored role is worth it. Implementation waits for the owner's go-ahead written under this item.
 
 ### B3 — Production drivers: storage `s3`, outreach `smtp`
 
 Status: `todo`
 Both throw "not implemented" today. Implement against mocked clients with unit tests, and label the PR Unverified because nothing here can reach real S3 or an SMTP server. Connectors `kms` is excluded because it needs a secrets-backend decision (Tier C).
 
+### B4 — Shared rate-limit store
+
+Status: `todo` (Unverified)
+Size: M. Counters live in each function instance's memory (`packages/observability/src/rate-limit.ts`), so the real ceiling is the limit times the number of warm instances. The settings passed to `registerRateLimitedRoutes` accept a shared store. Needs a store the sandbox cannot reach.
+Done when: a store adapter is implemented against a mocked client with unit tests, and the PR is labelled Unverified. Choosing and providing the store is a Tier C question below.
+
+### B5 — Error tracking
+
+Status: `todo` (Unverified)
+Size: S to M. No error-tracking vendor exists in code (`docs/15_progress.md`, Known gaps); failures are visible only in Vercel function logs.
+Done when: an error-reporting hook with no vendor lock-in is added behind an environment variable, off by default, with tests and a redaction check (reuse the logger's redaction in `packages/utils`). Choosing a vendor is the owner's. Unverified.
+
+### B6 — Browser extension for job capture
+
+Status: `todo` (Unverified)
+Size: L. Nothing exists in the repo. It would add a new app and a store listing the sandbox cannot exercise.
+Done when: a design note first (what pages it reads, what it sends to the existing ingest or applications routes, permissions requested), then a minimal extension behind a PR labelled Unverified.
+
+### B7 — Account-deletion staging verification script
+
+Status: `todo` (Unverified)
+Size: S. `docs/09_security_model.md` and `docs/15_progress.md` say account deletion is tested against a stub of the Supabase auth schema only (`infra/ci/supabase-stub.sql`), and that Supabase's own tables need a staging check.
+Done when: a script in `scripts/` (not run in the sandbox) creates a throwaway user on a staging project, uploads a resume, deletes the account, then checks `auth.*` and the storage bucket for leftovers, with a README of what to set. Unverified until the owner runs it.
+
+### B8 — LLM-assisted explanation and drafting behind a flag
+
+Status: `todo` (Unverified)
+Size: L. No LLM is wired anywhere (`packages/ai/src/resume-parser.ts` is deliberately deterministic). Depends on the Tier C decision on whether to use an LLM at all, and on the AI Act review in `docs/19_product_research_plan.md` section 5. Do not start before the owner answers.
+Done when: the owner has answered the Tier C LLM question here; then a flagged, default-off provider interface with mocked tests, labelled Unverified.
+
+### B9 — Migration pack for the tracker, preferences, saved searches and resume variants
+
+Status: `todo` (Unverified)
+Size: M. Collects the schema changes that A12 to A18 cannot do without: `applications` next-action, due date and notes; a user preferences record (target roles, location, work mode); a saved-search table; a `job_scores` component breakdown column; stored tailored resume variants. A migration is Tier B because it cannot be run against a live system by autopilot.
+Done when: a Drizzle migration and schema changes with tests against the CI Postgres, a note on how the owner applies it, and the PR labelled Unverified. Splitting it per table is fine.
+
+### B10 — User-owned referral contacts
+
+Status: `todo` (Unverified)
+Size: M. Planned as a Tier A item and moved here after checking the code: `contacts` has no owner column and is a platform-admin-curated directory (`packages/db/src/schema/applications.ts`; `services/referrals/src/http/routes/create-contact.ts` requires `requirePlatformAdmin`), so a user's own contacts need a migration and a privacy decision on contact data a user enters about other people.
+Done when: design note first, then a migration plus routes scoped to the owning user (create, list, delete, included in the data export and in account deletion), with tests, labelled Unverified.
+
 ## Tier C — owner only, never autopilot
 
 - Supabase migration phase 6: dropping `password_hash`, `mfa_enabled`, `mfa_secret`, `failed_login_count`, `locked_until`. It is destructive on the live project, and `mfa_enabled` is part of the public API contract.
 - Configuring Microsoft (`azure`) sign-in in Supabase.
 - Exercising PDF upload on the deployed backend with a real resume.
-- Deciding the worker-hosting question and whether to build the outbox (A7 and A8 only prepare the decision).
+- Deciding where event draining runs long term (A7 prepares the decision; the outbox itself already exists, and A8 covers hardening).
 - Rotating the Supabase database credential; deleting the nine superseded Vercel projects; providing RabbitMQ, SMTP credentials, and a secrets backend.
 - Kubernetes manifests, Dockerfiles, OpenTelemetry tracing, MFA, anomaly detection. These were deliberately not attempted because they cannot be verified in the sandbox.
 - Billing (out of scope).
+
+### Tier C questions from the A11 research (owner answers; autopilot touches none of them)
+
+1. Worker hosting: keep the GitHub Actions drain, move to Vercel cron on a plan that allows it, or run RabbitMQ with a persistent worker (A7 compares them).
+2. Real email delivery: whether outreach should ever send mail, and through which provider. Today it is drafts only and `smtp` is not implemented.
+3. CORS policy: confirm the production web origin so `CORS_ORIGINS=*` can be refused in production (A22 waits on this).
+4. Whether to use an LLM at all, and the EU AI Act posture if so (see `docs/19_product_research_plan.md` section 5; B8 waits on this).
+5. Enterprise administration scope: whether it is in the product and what it must cover (not started, `docs/15_progress.md`).
