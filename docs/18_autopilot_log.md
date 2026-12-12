@@ -12,31 +12,43 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-12 19:40 UTC — A11
+
+- Baseline: not re-run, docs only (typecheck, lint and tests were not run; no code changed)
+- Did: wrote `docs/19_product_research_plan.md` (what exists per flow with file evidence, gaps, UX direction, architecture, OWASP API Top 10 2023 read-through, EU AI Act note, prioritised backlog, owner questions). Updated `docs/17_backlog.md`: A11 done, A7 and A8 rewritten because the outbox and the Actions drain already exist, B1 marked done, B2 reduced, added A12 to A15, A17, A18, A20 to A24 and B4 to B10 (the planned A16 became B10 because contacts need a migration; A19 is A9), and a Tier C question list. Nothing in `services/`, `packages/`, `apps/` or `api/` changed. Nothing was run against code or live systems.
+- Result: PR (link added on open)
+- Needs owner: review the plan once and answer the Tier C questions
+
 ## 2026-11-26 19:44 UTC — A5
+
 - Baseline: typecheck clean, lint clean, tests 1789 passed / 481 skipped
 - Did: found that `services/connectors` has no OAuth (board-token providers only). Added `providers.test.ts` (provider list, plus a guard against OAuth code appearing) and `token-isolation.test.ts` (secret store isolation and public view leak checks, no DB). No src changes; gaps recorded in the test header and the backlog.
 - Result: PR (link added on open)
 - Needs owner: decide whether real OAuth connectors are wanted, since none exist
 
 ## 2026-11-25 19:44 UTC — A4
+
 - Baseline: typecheck clean, lint clean, tests 1789 passed / 481 skipped
 - Did: added `services/auth/test/me.test.ts` (18 tests: 401 cases for missing, malformed, invalid, expired, wrong-issuer, wrong-audience tokens; 503 when JWKS is down; 200 with mocked permissions lookup; no-org; 404 USER_NOT_FOUND). Tests only, no src changes. Now 1807 passed / 481 skipped. Gap noted: the Bearer scheme is matched case-sensitively (`bearer x` gets 401); RFC 7235 says schemes are case-insensitive. DB queries behind `/me` are mocked, so they stay Unverified.
 - Result: PR (link added on open)
 - Needs owner: review
 
 ## 2026-11-23 19:44 UTC — A3
+
 - Baseline: typecheck clean, lint clean, tests 1765 passed / 481 skipped
 - Did: added Project Atlas title and Open Graph metadata, robots.txt, sitemap.xml, llms.txt, and SoftwareApplication JSON-LD to `apps/web`, with 5 tests. Copy uses only facts from `docs/01`. After the change: typecheck and lint clean, tests 1770 passed / 481 skipped, web build passes. Reviewer re-ran the checks and curled the built routes locally.
 - Result: PR from `autopilot/a3-seo-discoverability` (link added on open). A2 PR #20 was already open.
 - Needs owner: review the PR; set `NEXT_PUBLIC_SITE_URL` in Vercel (otherwise URLs fall back to localhost). Separately, `StatsSection.tsx` has marketing claims not found in `docs/` (for example "100% of match scores ship with a reason"); worth a look.
 
 ## 2026-11-18 — A2
+
 - Baseline: typecheck clean, lint clean, tests 1765 passed / 481 skipped
 - Did: added `packages/messaging/test/memory-broker.test.ts` (19 tests: delivery, filtering, retries, dead letters, isolation, lifecycle, helpers). No src changes; behavior gaps recorded in the test header and the backlog.
 - Result: PR (link added on open)
 - Needs owner: review
 
 ## 2026-11-17 — A1
+
 - Baseline: typecheck clean, lint clean, tests 1275 passed / 429 skipped
 - Did: traced the 125 to 114 drop to four auth test files deleted in `23e159d` (password, tokens, OAuth, DB-gated flow), all for removed code, so nothing restored; explained 114 to 1275 by 92 new test files. Docs only. The 125 figure itself is Unverified (old tree not re-run).
 - Result: PR (link added on open)
