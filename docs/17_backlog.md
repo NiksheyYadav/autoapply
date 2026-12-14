@@ -57,7 +57,7 @@ Done when: the PR lists each connector, whether it has a mocked OAuth test, and 
 Status: `todo`
 `docs/13`: every public API gets schema validation tests.
 Order: matching, applications, referrals, outreach, learning, analytics, jobs, profile. Each run takes the next service that has no validation tests for its public routes and marks it here.
-Done so far: none.
+Done so far: matching (route-validation.test.ts; the service has no user-facing routes yet, only /health, /metrics and the two drain routes). Next: applications.
 
 ### A7 — Options paper: where do the workers run?
 
