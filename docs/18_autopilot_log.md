@@ -12,6 +12,12 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-14 19:45 UTC — A6
+- Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped
+- Did: added `services/matching/test/route-validation.test.ts` (98 tests) for the two drain routes (GET and POST, both paths): defaults, boundaries, invalid limit and budget_ms, auth before validation, 503 without CRON_SECRET, malformed JSON, plus /health, /metrics and 404 envelopes. Tests only, no src changes. Now typecheck clean, lint clean, 2269 passed / 535 skipped. Quirks recorded in the test header: an empty value (`limit=`) is rejected, not treated as absent; unknown query keys are ignored. Next service: applications.
+- Result: PR (link added on open)
+- Needs owner: review/merge decision
+
 ## 2026-11-26 19:44 UTC — A5
 - Baseline: typecheck clean, lint clean, tests 1789 passed / 481 skipped
 - Did: found that `services/connectors` has no OAuth (board-token providers only). Added `providers.test.ts` (provider list, plus a guard against OAuth code appearing) and `token-isolation.test.ts` (secret store isolation and public view leak checks, no DB). No src changes; gaps recorded in the test header and the backlog.
