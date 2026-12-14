@@ -15,7 +15,7 @@ Entry format:
 ## 2026-12-14 19:45 UTC — A6
 - Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped
 - Did: added `services/matching/test/route-validation.test.ts` (98 tests) for the two drain routes (GET and POST, both paths): defaults, boundaries, invalid limit and budget_ms, auth before validation, 503 without CRON_SECRET, malformed JSON, plus /health, /metrics and 404 envelopes. Tests only, no src changes. Now typecheck clean, lint clean, 2269 passed / 535 skipped. Quirks recorded in the test header: an empty value (`limit=`) is rejected, not treated as absent; unknown query keys are ignored. Next service: applications.
-- Result: PR (link added on open)
+- Result: PR #43 (https://github.com/NiksheyYadav/autoapply/pull/43)
 - Needs owner: review/merge decision
 
 ## 2026-11-26 19:44 UTC — A5
