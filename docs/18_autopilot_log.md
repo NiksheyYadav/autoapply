@@ -12,6 +12,12 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-16 — A6 (applications)
+- Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped
+- Did: added `services/applications/test/validation.test.ts` (101 tests, no DB): 401 for every bad-token case on all four public routes, 401 before 400 for invalid input, and exact status, `error.code` and `details[].path` for the create, events, get and list inputs. Tests only, no src or `packages/types` changes. Gaps recorded in the test header: `cursor` is checked for length only (a junk cursor is 400 later, in the repo layer), `scope` is parsed outside the query schema (path is empty), unknown query keys are ignored, the Bearer scheme is case-sensitive, and Idempotency-Key errors have an empty path. After: tests 2272 passed / 535 skipped; `bundle-backend` made no `api/` change.
+- Result: branch `autopilot/a6-applications-validation-tests` committed, not pushed (PR link added on open). Matching is in open PR #43.
+- Needs owner: review
+
 ## 2026-11-26 19:44 UTC — A5
 - Baseline: typecheck clean, lint clean, tests 1789 passed / 481 skipped
 - Did: found that `services/connectors` has no OAuth (board-token providers only). Added `providers.test.ts` (provider list, plus a guard against OAuth code appearing) and `token-isolation.test.ts` (secret store isolation and public view leak checks, no DB). No src changes; gaps recorded in the test header and the backlog.
