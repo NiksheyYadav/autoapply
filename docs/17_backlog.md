@@ -63,7 +63,7 @@ Done so far: none.
 
 Status: `todo`
 Partly stale premise: gap 1 in `docs/15_progress.md` is now partly answered. Events already drain from a GitHub Actions schedule every five minutes (`.github/workflows/drain-events.yml`), calling the drain routes in `services/matching`, `services/referrals`, `services/learning` and `services/analytics`. What is left open is whether that stays the long-term answer.
-Done when: `docs/` has a short options paper comparing three options, grounded in the worker code (`services/*/src/worker.ts`) and the drain routes: (1) keep the Actions drain, including its 60-day inactivity disable and delay under load; (2) Vercel cron, which the workflow header says needs a plan with sub-daily crons; (3) RabbitMQ plus a persistent worker host. With costs, risks, and a clear "owner decision needed" ending. Docs only. It does not decide.
+Done when: `docs/` has a short options paper comparing four options, grounded in the worker code (`services/*/src/worker.ts`) and the drain routes: (1) keep the Actions drain, including its 60-day inactivity disable and delay under load; (2) legacy Vercel Cron Jobs, which the workflow header says need a plan with sub-daily crons; (3) Vercel Schedules, which replace Cron Jobs and, per Vercel's migration guide (<https://vercel.com/docs/schedules/migrate-from-cron-jobs>, updated 2026-11-05), allow Hobby runs at most once every 15 minutes within a 15-minute jitter window (Pro and Enterprise: jitter defaults to 1 minute); (4) RabbitMQ plus a persistent worker host. With costs, risks, and a clear "owner decision needed" ending. Docs only. It does not decide.
 
 ### A8 — Outbox hardening paper
 
