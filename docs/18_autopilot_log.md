@@ -12,12 +12,26 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-14 19:45 UTC — A6
+
+- Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped
+- Did: added `services/matching/test/route-validation.test.ts` (98 tests) for the two drain routes (GET and POST, both paths): defaults, boundaries, invalid limit and budget_ms, auth before validation, 503 without CRON_SECRET, malformed JSON, plus /health, /metrics and 404 envelopes. Tests only, no src changes. Now typecheck clean, lint clean, 2269 passed / 535 skipped. Quirks recorded in the test header: an empty value (`limit=`) is rejected, not treated as absent; unknown query keys are ignored. Next service: applications.
+- Result: PR #43 (https://github.com/NiksheyYadav/autoapply/pull/43)
+- Needs owner: review/merge decision
+
 ## 2026-12-12 19:40 UTC — A11
 
 - Baseline: not re-run, docs only (typecheck, lint and tests were not run; no code changed)
 - Did: wrote `docs/19_product_research_plan.md` (what exists per flow with file evidence, gaps, UX direction, architecture, OWASP API Top 10 2023 read-through, EU AI Act note, prioritised backlog, owner questions). Updated `docs/17_backlog.md`: A11 done, A7 and A8 rewritten because the outbox and the Actions drain already exist, B1 marked done, B2 reduced, added A12 to A15, A17, A18, A20 to A24 and B4 to B10 (the planned A16 became B10 because contacts need a migration; A19 is A9), and a Tier C question list. Nothing in `services/`, `packages/`, `apps/` or `api/` changed. Nothing was run against code or live systems.
-- Result: PR (link added on open)
+- Result: PR #40 (https://github.com/NiksheyYadav/autoapply/pull/40)
 - Needs owner: review the plan once and answer the Tier C questions
+
+## 2026-12-11 21:50 UTC — A10 (slice 1)
+
+- Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped (main `8e0518d`). The first `pnpm lint` was red only because a leftover git worktree sat under `.claude/worktrees/` and ESLint at the repo root linted its files. I removed that worktree (clean, already merged) and lint was clean. Keep worktrees outside the repo folder.
+- Did: dashboard overhaul slice 1 in `apps/web` only (10 files, no new dependencies). New shell with skip link and sticky sidebar, labelled nav with the active page marked, an accessible mobile drawer, a topbar with the current section and account, and a new home page (next-step card, four stat cards, application pipeline, recent applications, empty, loading and error states). Reduced motion is respected. Counts come only from the four existing calls, with a "+" when more pages exist. Copy is checked against `docs/`. Planner, builder and reviewer ran as separate agents. The reviewer failed it twice (a "matches are on the way" promise that `docs/` does not support, then a Tab trap after the window widened). Both were fixed and the third review passed. After: typecheck clean, lint clean, tests 2261 passed / 535 skipped (90 new), web build passes with the CI env values.
+- Result: PR (link added on open). Screenshots (mocked data) are on branch `autopilot/a10-s1-screens`; delete that branch after review.
+- Needs owner: review the PR. Codex and Copilot had not run when this was written, so autopilot merges on a later run only if CI and both reviews are green. One decision: component tests for the drawer and the page need a DOM test library (a new dependency). Yes or no?
 
 ## 2026-11-26 19:44 UTC — A5
 
