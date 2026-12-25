@@ -6,6 +6,7 @@ import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as React from 'react';
+import { focusTargetAfterClose, scrollLockPatch, type DrawerCloseReason } from './drawer-model';
 import { DASHBOARD_NAV_ITEMS } from './nav-items';
 import { NAV_FOCUS_RING, isNavItemActive } from './nav-state';
 
@@ -15,8 +16,10 @@ const FOCUSABLE = 'a[href], button:not([disabled])';
  * hamburger + slide-in drawer is the only nav a phone-width user gets.
  *
  * Keyboard behaviour: opening moves focus into the drawer, Tab and Shift+Tab
- * stay inside it, Escape (or any way of closing) puts focus back on the
- * hamburger. Page scroll behind the drawer is not locked. */
+ * stay inside it, Escape (or closing with the button or the backdrop) puts focus
+ * back on the hamburger, and following a link moves focus to the main content
+ * of the new page. While the drawer is open the page behind it does not scroll
+ * (the body's inline overflow and padding are restored on close and unmount). */
 export function MobileNav() {
   const [open, setOpen] = React.useState(false);
   const pathname = usePathname();
@@ -25,11 +28,51 @@ export function MobileNav() {
   const closeRef = React.useRef<HTMLButtonElement>(null);
   const panelRef = React.useRef<HTMLDivElement>(null);
   const wasOpen = React.useRef(false);
+  // Why the drawer is closing, set by each close handler just before it calls setOpen(false).
+  const closeReason = React.useRef<DrawerCloseReason>('close-button');
+
+  const close = React.useCallback((reason: DrawerCloseReason) => {
+    closeReason.current = reason;
+    setOpen(false);
+  }, []);
 
   // Following a link in the drawer changes the path: close it.
+  const lastPath = React.useRef(pathname);
   React.useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    close('navigation');
+  }, [pathname, close]);
+
+  // The wrapper is `md:hidden` (768px). If the viewport widens past it while the drawer is open (resize, rotating a
+  // tablet), close the drawer so the scroll lock below is released.
+  React.useEffect(() => {
+    if (!open) return;
+    const query = window.matchMedia('(min-width: 768px)');
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) close('viewport-widened');
+    };
+    if (query.matches) close('viewport-widened');
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, [open, close]);
+
+  // Lock page scroll while the drawer is open; the cleanup puts the body's inline styles back exactly.
+  React.useEffect(() => {
+    if (!open) return;
+    const { style } = document.body;
+    const patch = scrollLockPatch(
+      true,
+      { overflow: style.overflow, paddingRight: style.paddingRight },
+      window.innerWidth - document.documentElement.clientWidth,
+    );
+    style.overflow = patch.apply.overflow;
+    style.paddingRight = patch.apply.paddingRight;
+    return () => {
+      style.overflow = patch.restore.overflow;
+      style.paddingRight = patch.restore.paddingRight;
+    };
+  }, [open]);
 
   // Focus goes into the drawer when it opens and back to the hamburger when it closes.
   React.useEffect(() => {
@@ -38,7 +81,10 @@ export function MobileNav() {
       closeRef.current?.focus();
     } else if (wasOpen.current) {
       wasOpen.current = false;
-      triggerRef.current?.focus();
+      const target = focusTargetAfterClose(closeReason.current);
+      closeReason.current = 'close-button';
+      const main = target === 'main' ? document.getElementById('main-content') : null;
+      (main ?? triggerRef.current)?.focus();
     }
   }, [open]);
 
@@ -48,7 +94,7 @@ export function MobileNav() {
     if (!open) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        setOpen(false);
+        close('escape');
         return;
       }
       if (event.key !== 'Tab') return;
@@ -78,7 +124,7 @@ export function MobileNav() {
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open]);
+  }, [open, close]);
 
   return (
     <div className="md:hidden">
@@ -104,7 +150,7 @@ export function MobileNav() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={() => setOpen(false)}
+              onClick={() => close('backdrop')}
               className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
             />
             <motion.div
@@ -125,7 +171,7 @@ export function MobileNav() {
                 <button
                   ref={closeRef}
                   type="button"
-                  onClick={() => setOpen(false)}
+                  onClick={() => close('close-button')}
                   aria-label="Close navigation"
                   className={cn(
                     'flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] text-[var(--color-ink-soft)] transition-colors hover:bg-white/5 hover:text-[var(--color-ink)]',

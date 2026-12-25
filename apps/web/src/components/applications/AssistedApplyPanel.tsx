@@ -291,7 +291,7 @@ export function AssistedApplyPanel({
                     )}
                   </Button>
                   {resumeStateHint(availability, 'apply') ? (
-                    <p className="mt-2 text-xs text-[var(--color-ink-faint)]">{resumeStateHint(availability, 'apply')}</p>
+                    <p className="mt-2 text-xs text-[var(--color-ink-soft)]">{resumeStateHint(availability, 'apply')}</p>
                   ) : null}
                 </>
               ) : (
@@ -316,7 +316,7 @@ export function AssistedApplyPanel({
                     </a>
                   </Button>
                   {openedThisSession ? (
-                    <p className="mt-2 text-xs text-[var(--color-ink-faint)]">
+                    <p className="mt-2 text-xs text-[var(--color-ink-soft)]">
                       Finish applying in the other tab, then come back here and mark it submitted.
                     </p>
                   ) : null}

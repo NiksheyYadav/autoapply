@@ -40,7 +40,7 @@ export function JobMatchSummary({ jobId }: { jobId: string }) {
       {match.reasons.length > 0 ? (
         <div className="max-w-xs sm:max-w-[16rem]">
           <p className="text-xs font-medium text-[var(--color-ink-soft)]">Why it matched</p>
-          <ul className="mt-1 space-y-1 text-xs text-[var(--color-ink-faint)]">
+          <ul className="mt-1 space-y-1 text-xs text-[var(--color-ink-soft)]">
             {match.reasons.map((reason, index) => (
               <li key={`${index}:${reason}`}>{reason}</li>
             ))}
