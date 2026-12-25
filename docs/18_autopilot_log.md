@@ -15,8 +15,20 @@ Entry format:
 ## 2026-12-16 — A6 (applications)
 - Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped
 - Did: added `services/applications/test/validation.test.ts` (101 tests, no DB): 401 for every bad-token case on all four public routes, 401 before 400 for invalid input, and exact status, `error.code` and `details[].path` for the create, events, get and list inputs. Tests only, no src or `packages/types` changes. Gaps recorded in the test header: `cursor` is checked for length only (a junk cursor is 400 later, in the repo layer), `scope` is parsed outside the query schema (path is empty), unknown query keys are ignored, the Bearer scheme is case-sensitive, and Idempotency-Key errors have an empty path. After: tests 2272 passed / 535 skipped; `bundle-backend` made no `api/` change.
-- Result: branch `autopilot/a6-applications-validation-tests` committed, not pushed (PR link added on open). Matching is in open PR #43.
+- Result: PR #44 (https://github.com/NiksheyYadav/autoapply/pull/44). Matching (#43) is merged.
 - Needs owner: review
+
+## 2026-12-14 19:45 UTC — A6
+- Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped
+- Did: added `services/matching/test/route-validation.test.ts` (98 tests) for the two drain routes (GET and POST, both paths): defaults, boundaries, invalid limit and budget_ms, auth before validation, 503 without CRON_SECRET, malformed JSON, plus /health, /metrics and 404 envelopes. Tests only, no src changes. Now typecheck clean, lint clean, 2269 passed / 535 skipped. Quirks recorded in the test header: an empty value (`limit=`) is rejected, not treated as absent; unknown query keys are ignored. Next service: applications.
+- Result: PR #43 (https://github.com/NiksheyYadav/autoapply/pull/43)
+- Needs owner: review/merge decision
+
+## 2026-12-11 21:50 UTC — A10 (slice 1)
+- Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped (main `8e0518d`). The first `pnpm lint` was red only because a leftover git worktree sat under `.claude/worktrees/` and ESLint at the repo root linted its files. I removed that worktree (clean, already merged) and lint was clean. Keep worktrees outside the repo folder.
+- Did: dashboard overhaul slice 1 in `apps/web` only (10 files, no new dependencies). New shell with skip link and sticky sidebar, labelled nav with the active page marked, an accessible mobile drawer, a topbar with the current section and account, and a new home page (next-step card, four stat cards, application pipeline, recent applications, empty, loading and error states). Reduced motion is respected. Counts come only from the four existing calls, with a "+" when more pages exist. Copy is checked against `docs/`. Planner, builder and reviewer ran as separate agents. The reviewer failed it twice (a "matches are on the way" promise that `docs/` does not support, then a Tab trap after the window widened). Both were fixed and the third review passed. After: typecheck clean, lint clean, tests 2261 passed / 535 skipped (90 new), web build passes with the CI env values.
+- Result: PR (link added on open). Screenshots (mocked data) are on branch `autopilot/a10-s1-screens`; delete that branch after review.
+- Needs owner: review the PR. Codex and Copilot had not run when this was written, so autopilot merges on a later run only if CI and both reviews are green. One decision: component tests for the drawer and the page need a DOM test library (a new dependency). Yes or no?
 
 ## 2026-11-26 19:44 UTC — A5
 - Baseline: typecheck clean, lint clean, tests 1789 passed / 481 skipped
