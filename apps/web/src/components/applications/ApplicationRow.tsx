@@ -33,7 +33,7 @@ export function ApplicationRow({ application }: { application: ApplicationItem }
             )}
           </p>
           {employerLine ? <p className="mt-0.5 break-words text-sm text-[var(--color-ink-soft)]">{employerLine}</p> : null}
-          <p className="mt-0.5 text-xs text-[var(--color-ink-faint)]">
+          <p className="mt-0.5 text-xs text-[var(--color-ink-soft)]">
             Started {display.createdLabel}
             {display.submittedLabel ? ` · Submitted ${display.submittedLabel}` : ''}
             {display.jobUnavailable && display.jobHref ? ' · Posting closed' : ''}
@@ -46,7 +46,7 @@ export function ApplicationRow({ application }: { application: ApplicationItem }
               <span className="sr-only"> application for {display.title}</span>
             </Link>
           ) : null}
-          <Badge variant={statusVariant(application.status)}>{statusLabel(application.status)}</Badge>
+          <Badge variant={statusVariant(application.status)} className="self-start sm:self-auto">{statusLabel(application.status)}</Badge>
         </div>
       </Card>
     </motion.li>
