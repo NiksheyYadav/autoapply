@@ -44,6 +44,19 @@ export function MobileNav() {
     close('navigation');
   }, [pathname, close]);
 
+  // The wrapper is `md:hidden` (768px). If the viewport widens past it while the drawer is open (resize, rotating a
+  // tablet), close the drawer so the scroll lock below is released.
+  React.useEffect(() => {
+    if (!open) return;
+    const query = window.matchMedia('(min-width: 768px)');
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) close('viewport-widened');
+    };
+    if (query.matches) close('viewport-widened');
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, [open, close]);
+
   // Lock page scroll while the drawer is open; the cleanup puts the body's inline styles back exactly.
   React.useEffect(() => {
     if (!open) return;
