@@ -7,6 +7,7 @@ import {
   formatCount,
   formatCountLabel,
   hasMorePages,
+  isNextStepPending,
   latestAtsScore,
   pipelineSummary,
   type LoadState,
@@ -334,5 +335,38 @@ describe('next step copy', () => {
     // docs/04_api_design.md: "Atlas does not submit applications for the user."
     expect(NEXT_STEP_COPY['start-application'].body).toContain("Atlas doesn't submit applications for you");
     expect(NEXT_STEP_COPY['start-application'].body).toContain("employer's page");
+  });
+});
+
+describe('isNextStepPending', () => {
+  it('is true while resumes load', () => {
+    expect(isNextStepPending({ resumes: LOADING, jobs: LOADING, applications: LOADING })).toBe(true);
+  });
+
+  it('is false once resumes are empty, whatever the other calls do', () => {
+    expect(isNextStepPending({ resumes: NO_RESUMES, jobs: LOADING, applications: LOADING })).toBe(false);
+  });
+
+  it('is true when resumes are ready and jobs still load', () => {
+    expect(isNextStepPending({ resumes: PARSED, jobs: LOADING, applications: LOADING })).toBe(true);
+  });
+
+  it('is true when only applications are still loading and they are needed', () => {
+    expect(isNextStepPending({ resumes: PARSED, jobs: SOME_JOBS, applications: LOADING })).toBe(true);
+  });
+
+  it('is false when no matches settle the decision before applications load', () => {
+    expect(isNextStepPending({ resumes: PARSED, jobs: NO_JOBS, applications: LOADING })).toBe(false);
+  });
+
+  it('is false when any needed call errored', () => {
+    expect(isNextStepPending({ resumes: FAILED, jobs: LOADING, applications: LOADING })).toBe(false);
+    expect(isNextStepPending({ resumes: PARSED, jobs: FAILED, applications: LOADING })).toBe(false);
+    expect(isNextStepPending({ resumes: PARSED, jobs: SOME_JOBS, applications: FAILED })).toBe(false);
+  });
+
+  it('is false when settled with a draft and when settled with nothing to say', () => {
+    expect(isNextStepPending({ resumes: PARSED, jobs: SOME_JOBS, applications: DRAFT_APPS })).toBe(false);
+    expect(isNextStepPending({ resumes: PARSED, jobs: SOME_JOBS, applications: SENT_APPS })).toBe(false);
   });
 });

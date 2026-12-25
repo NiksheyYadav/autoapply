@@ -153,3 +153,22 @@ export function deriveNextStep({ resumes, jobs, applications }: NextStepInput): 
   if (applications.data.items.some((application) => application.status === 'draft')) return step('finish-draft');
   return null;
 }
+
+/**
+ * True while the next-step decision is still waiting on a load, mirroring the
+ * order of deriveNextStep: only the calls it would still need count, so an
+ * early answer (no resume) is never "pending" on a later call. False once it is
+ * decided either way, and false on an error (the card will not appear).
+ */
+export function isNextStepPending({ resumes, jobs, applications }: NextStepInput): boolean {
+  if (resumes.loading) return true;
+  if (!isReady(resumes)) return false;
+  if (resumes.data.items.length === 0) return false;
+
+  if (jobs.loading) return true;
+  if (!isReady(jobs)) return false;
+  if (jobs.data.items.length === 0) return false;
+
+  if (applications.loading) return true;
+  return false;
+}
