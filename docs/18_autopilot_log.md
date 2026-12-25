@@ -12,6 +12,12 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-14 19:45 UTC — A6
+- Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped
+- Did: added `services/matching/test/route-validation.test.ts` (98 tests) for the two drain routes (GET and POST, both paths): defaults, boundaries, invalid limit and budget_ms, auth before validation, 503 without CRON_SECRET, malformed JSON, plus /health, /metrics and 404 envelopes. Tests only, no src changes. Now typecheck clean, lint clean, 2269 passed / 535 skipped. Quirks recorded in the test header: an empty value (`limit=`) is rejected, not treated as absent; unknown query keys are ignored. Next service: applications.
+- Result: PR #43 (https://github.com/NiksheyYadav/autoapply/pull/43)
+- Needs owner: review/merge decision
+
 ## 2026-12-11 21:50 UTC — A10 (slice 1)
 - Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped (main `8e0518d`). The first `pnpm lint` was red only because a leftover git worktree sat under `.claude/worktrees/` and ESLint at the repo root linted its files. I removed that worktree (clean, already merged) and lint was clean. Keep worktrees outside the repo folder.
 - Did: dashboard overhaul slice 1 in `apps/web` only (10 files, no new dependencies). New shell with skip link and sticky sidebar, labelled nav with the active page marked, an accessible mobile drawer, a topbar with the current section and account, and a new home page (next-step card, four stat cards, application pipeline, recent applications, empty, loading and error states). Reduced motion is respected. Counts come only from the four existing calls, with a "+" when more pages exist. Copy is checked against `docs/`. Planner, builder and reviewer ran as separate agents. The reviewer failed it twice (a "matches are on the way" promise that `docs/` does not support, then a Tab trap after the window widened). Both were fixed and the third review passed. After: typecheck clean, lint clean, tests 2261 passed / 535 skipped (90 new), web build passes with the CI env values.
