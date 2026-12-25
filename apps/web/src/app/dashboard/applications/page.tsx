@@ -62,7 +62,7 @@ export default function ApplicationsPage() {
 
   return (
     <div>
-      <h1 className="font-[var(--font-display)] text-2xl font-medium text-[var(--color-ink)]">Applications</h1>
+      <h1 className="font-[var(--font-display)] text-3xl font-medium text-[var(--color-ink)]">Applications</h1>
       <p className="mt-1 text-[var(--color-ink-soft)]">
         Track the applications you make on employers&apos; sites, from draft to decision. Atlas doesn&apos;t submit
         applications for you.
@@ -105,7 +105,7 @@ export default function ApplicationsPage() {
                         : 'rounded-full border border-[var(--color-line)] px-3.5 py-1.5 text-sm text-[var(--color-ink-soft)] hover:border-[var(--color-line-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]'
                     }
                   >
-                    {entry.label} <span className="text-[var(--color-ink-faint)]">({entry.count})</span>
+                    {entry.label} <span className="tabular-nums text-[var(--color-ink-soft)]">({entry.count})</span>
                   </button>
                 );
               })}

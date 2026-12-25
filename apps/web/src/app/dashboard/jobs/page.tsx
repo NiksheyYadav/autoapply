@@ -4,7 +4,8 @@ import { useSession } from '@/lib/auth-context';
 import { getRecommendations } from '@/lib/services/jobs';
 import { useResource } from '@/lib/use-resource';
 import { ResourceError } from '@/components/dashboard/ResourceError';
-import { employerName } from '@/components/jobs/job-view-model';
+import { formatCountLabel, hasMorePages } from '@/components/dashboard/overview-model';
+import { toJobCardDisplay } from '@/components/jobs/jobs-list-model';
 import { SkeletonGroup } from '@/components/dashboard/SkeletonGroup';
 import { Badge, Card, CardDescription, CardTitle, ProgressRing, Skeleton, fadeUp, staggerContainer } from '@atlas/ui';
 import { motion } from 'framer-motion';
@@ -16,8 +17,13 @@ export default function JobsPage() {
 
   return (
     <div>
-      <h1 className="font-[var(--font-display)] text-2xl font-medium text-[var(--color-ink)]">Job matches</h1>
+      <h1 className="font-[var(--font-display)] text-3xl font-medium text-[var(--color-ink)]">Job matches</h1>
       <p className="mt-1 text-[var(--color-ink-soft)]">Scored against your most recent resume.</p>
+      {!jobs.loading && !jobs.error && jobs.data && jobs.data.items.length > 0 ? (
+        <p role="status" aria-live="polite" className="mt-2 text-sm tabular-nums text-[var(--color-ink-soft)]">
+          {formatCountLabel(jobs.data.items.length, hasMorePages(jobs.data), 'match', 'matches')}
+        </p>
+      ) : null}
 
       {jobs.loading ? (
         <SkeletonGroup label="Loading job matches…" className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -41,47 +47,60 @@ export default function JobsPage() {
           variants={staggerContainer}
           className="mt-6 grid gap-4 sm:grid-cols-2"
         >
-          {jobs.data?.items.map(({ job, score, reasons }) => (
-            <motion.div key={job.job_id} variants={fadeUp}>
-              <Card interactive className="relative flex h-full gap-4 focus-within:border-[var(--color-accent)]/60">
-                <ProgressRing value={score * 100} size={64} strokeWidth={6} />
-                <div className="min-w-0 flex-1">
-                  <CardTitle>
-                    {/* The overlay makes the whole card the link target while the title stays the accessible name. */}
-                    <Link
-                      href={`/dashboard/jobs/${job.job_id}`}
-                      className="after:absolute after:inset-0 after:rounded-[var(--radius-card)] focus-visible:outline-none"
-                    >
-                      {job.title}
-                    </Link>
-                  </CardTitle>
-                  {employerName(job) ? (
-                    <p className="mt-0.5 text-sm text-[var(--color-ink-soft)]">{employerName(job)}</p>
-                  ) : null}
-                  <CardDescription className="mt-1">
-                    {job.location ?? 'Location unspecified'} · {job.remote_type}
-                  </CardDescription>
-                  {reasons.length > 0 ? (
-                    <ul className="mt-2 space-y-1 text-xs text-[var(--color-ink-faint)]">
-                      {reasons.slice(0, 2).map((reason, index) => (
-                        <li key={`${index}:${reason}`}>{reason}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {job.skills.length > 0 ? (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {job.skills.slice(0, 6).map((skill) => (
-                        <Badge key={skill} variant="neutral">
-                          {skill}
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : null}
-                  <p className="mt-3 text-xs font-medium text-[var(--color-accent)]">View details</p>
-                </div>
-              </Card>
-            </motion.div>
-          ))}
+          {jobs.data?.items.map(({ job, score, reasons }) => {
+            const card = toJobCardDisplay({ job, score, reasons });
+            return (
+              <motion.div key={job.job_id} variants={fadeUp}>
+                <Card interactive className="relative flex h-full gap-4 focus-within:border-[var(--color-accent)]/60">
+                  <div role="img" aria-label={card.percentLabel} className="shrink-0">
+                    {card.percent !== null ? (
+                      <ProgressRing value={card.percent} size={64} strokeWidth={6} />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full border-[6px] border-[var(--color-line)] text-sm text-[var(--color-ink-soft)]">
+                        —
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <CardTitle>
+                      {/* The overlay makes the whole card the link target while the title stays the accessible name. */}
+                      <Link
+                        href={`/dashboard/jobs/${job.job_id}`}
+                        className="after:absolute after:inset-0 after:rounded-[var(--radius-card)] focus-visible:outline-none"
+                      >
+                        {card.title}
+                      </Link>
+                    </CardTitle>
+                    {card.employer ? <p className="mt-0.5 break-words text-sm text-[var(--color-ink-soft)]">{card.employer}</p> : null}
+                    <CardDescription className="mt-1">{card.metaLine}</CardDescription>
+                    {card.reasons.length > 0 ? (
+                      <ul className="mt-2 space-y-1 text-xs text-[var(--color-ink-soft)]">
+                        {card.reasons.map((reason, index) => (
+                          <li key={`${index}:${reason}`}>{reason}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {card.skills.length > 0 ? (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {card.skills.map((skill) => (
+                          <Badge key={skill} variant="neutral">
+                            {skill}
+                          </Badge>
+                        ))}
+                        {card.extraSkills > 0 ? (
+                          <Badge variant="neutral">
+                            <span aria-hidden="true">+{card.extraSkills}</span>
+                            <span className="sr-only">and {card.extraSkills} more skills</span>
+                          </Badge>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    <p className="mt-3 text-xs font-medium text-[var(--color-accent)]">View details</p>
+                  </div>
+                </Card>
+              </motion.div>
+            );
+          })}
         </motion.div>
       )}
     </div>

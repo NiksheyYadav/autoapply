@@ -8,6 +8,7 @@ import {
   formatCount,
   formatCountLabel,
   hasMorePages,
+  isNextStepPending,
   latestAtsScore,
   pipelineSummary,
   type NextStep,
@@ -113,6 +114,17 @@ function NextStepCard({ step }: { step: NextStep }) {
   );
 }
 
+/**
+ * Holds the next-step card's place so the stat cards below do not jump when it
+ * appears: a hidden box with the card's minimum height while the decision is
+ * pending, nothing once it is settled with no card.
+ */
+function NextStepSlot({ step, pending }: { step: NextStep | null; pending: boolean }) {
+  if (step) return <NextStepCard step={step} />;
+  if (pending) return <div aria-hidden="true" className="min-h-[11rem] sm:min-h-[10rem]" />;
+  return null;
+}
+
 /** A compact row for the home page: the job, the employer, and where the application stands. */
 function RecentApplication({ application }: { application: ApplicationItem }) {
   const display = toApplicationDisplay(application);
@@ -155,6 +167,7 @@ export default function DashboardOverviewPage() {
 
   const failed = [resumes, jobs, applications, referrals].filter((resource) => resource.error);
   const nextStep = deriveNextStep({ resumes, jobs, applications });
+  const nextStepPending = isNextStepPending({ resumes, jobs, applications });
   const name = firstName(user?.full_name);
 
   const resumeCount = resumes.data?.items.length ?? 0;
@@ -189,7 +202,7 @@ export default function DashboardOverviewPage() {
         </div>
       ) : null}
 
-      {nextStep ? <NextStepCard step={nextStep} /> : null}
+      <NextStepSlot step={nextStep} pending={nextStepPending} />
 
       <section aria-labelledby="at-a-glance-heading">
         <h2 id="at-a-glance-heading" className="sr-only">
