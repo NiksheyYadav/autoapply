@@ -15,7 +15,7 @@ Entry format:
 ## 2026-12-26 UTC — A10 (slice 2)
 - Baseline: typecheck clean, lint clean, tests 2359 passed / 535 skipped (main `46ca74a`)
 - Did: dashboard overhaul slice 2 in `apps/web` only, no new dependencies. Job matches and applications pages share the home page header and show a result count (with "+" when more pages exist). The match card now comes from a pure model (work arrangement shown as "Remote", not the raw value; score ring has an accessible label; "+N" badge for hidden skills). Small text moved from `--color-ink-faint` to `--color-ink-soft` on those pages and three components. The mobile drawer locks page scroll and moves focus to the main content after a link is followed. The home page reserves space for the next-step card while it is being decided. New pure models with tests. After: typecheck clean, lint clean, tests 2392 passed / 535 skipped, web typecheck clean, web build passes with the CI env values. Not verified: drawer, scroll lock and the placeholder height in a browser (no DOM tests, no screenshots).
-- Result: PR #47 (https://github.com/NiksheyYadav/autoapply/pull/47)
+- Result: PR #47 (https://github.com/NiksheyYadav/autoapply/pull/47), merged 2026-12-26 (merge commit df6570a). Codex found one P2 (drawer scroll lock stayed on after the viewport widened past md); fixed in the same PR with a matchMedia effect, then Codex re-reviewed the head with no findings. Copilot was out of quota, so the quota rule applied. CI was green on the final head.
 - Needs owner: review; the DOM test library decision from slice 1 is still open
 
 ## 2026-12-14 19:45 UTC — A6
