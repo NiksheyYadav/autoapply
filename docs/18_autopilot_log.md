@@ -18,6 +18,12 @@ Entry format:
 - Result: PR #47 (https://github.com/NiksheyYadav/autoapply/pull/47)
 - Needs owner: review; the DOM test library decision from slice 1 is still open
 
+## 2026-12-16 — A6 (applications)
+- Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped
+- Did: added `services/applications/test/validation.test.ts` (101 tests, no DB): 401 for every bad-token case on all four public routes, 401 before 400 for invalid input, and exact status, `error.code` and `details[].path` for the create, events, get and list inputs. Tests only, no src or `packages/types` changes. Gaps recorded in the test header: `cursor` is checked for length only (a junk cursor is 400 later, in the repo layer), `scope` is parsed outside the query schema (path is empty), unknown query keys are ignored, the Bearer scheme is case-sensitive, and Idempotency-Key errors have an empty path. After: tests 2272 passed / 535 skipped; `bundle-backend` made no `api/` change.
+- Result: PR #44 (https://github.com/NiksheyYadav/autoapply/pull/44). Matching (#43) is merged.
+- Needs owner: review
+
 ## 2026-12-14 19:45 UTC — A6
 
 - Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped
