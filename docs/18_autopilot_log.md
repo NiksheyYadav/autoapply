@@ -12,6 +12,12 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-11 21:50 UTC — A10 (slice 1)
+- Baseline: typecheck clean, lint clean, tests 2171 passed / 535 skipped (main `8e0518d`). The first `pnpm lint` was red only because a leftover git worktree sat under `.claude/worktrees/` and ESLint at the repo root linted its files. I removed that worktree (clean, already merged) and lint was clean. Keep worktrees outside the repo folder.
+- Did: dashboard overhaul slice 1 in `apps/web` only (10 files, no new dependencies). New shell with skip link and sticky sidebar, labelled nav with the active page marked, an accessible mobile drawer, a topbar with the current section and account, and a new home page (next-step card, four stat cards, application pipeline, recent applications, empty, loading and error states). Reduced motion is respected. Counts come only from the four existing calls, with a "+" when more pages exist. Copy is checked against `docs/`. Planner, builder and reviewer ran as separate agents. The reviewer failed it twice (a "matches are on the way" promise that `docs/` does not support, then a Tab trap after the window widened). Both were fixed and the third review passed. After: typecheck clean, lint clean, tests 2261 passed / 535 skipped (90 new), web build passes with the CI env values.
+- Result: PR (link added on open). Screenshots (mocked data) are on branch `autopilot/a10-s1-screens`; delete that branch after review.
+- Needs owner: review the PR. Codex and Copilot had not run when this was written, so autopilot merges on a later run only if CI and both reviews are green. One decision: component tests for the drawer and the page need a DOM test library (a new dependency). Yes or no?
+
 ## 2026-11-26 19:44 UTC — A5
 - Baseline: typecheck clean, lint clean, tests 1789 passed / 481 skipped
 - Did: found that `services/connectors` has no OAuth (board-token providers only). Added `providers.test.ts` (provider list, plus a guard against OAuth code appearing) and `token-isolation.test.ts` (secret store isolation and public view leak checks, no DB). No src changes; gaps recorded in the test header and the backlog.
