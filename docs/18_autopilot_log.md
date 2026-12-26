@@ -14,7 +14,7 @@ Entry format:
 
 ## 2026-12-27 UTC — A10 (slice 3)
 - Baseline: typecheck clean, lint clean, tests 2493 passed / 535 skipped (main `f8130f9`)
-- Did: dashboard overhaul slice 3 in `apps/web` only, no new dependencies, no `packages/types` change. Home page has a "Top matches" section (best three of the matches already loaded, with loading, error and empty states and a "View all matches" link). Referrals and messages pages share the slice 1-2 header and show a live count; referral relevance and contact line come from a pure model; referral cards are a list. The resume page header wraps, and its empty state has a "Choose a file" step. Small text moved from `--color-ink-faint` to `--color-ink-soft`, and decorative icons got `aria-hidden`. New pure models with tests.
+- Did: dashboard overhaul slice 3 in `apps/web` only, no new dependencies, no `packages/types` change. Home page has a "Top matches" section (best three of the matches already loaded, with loading, error and empty states and a "View all matches" link). Referrals and messages pages share the slice 1-2 header and show a live count; referral relevance and contact line come from a pure model; referral cards are a list. The resume page header wraps, and its empty state has a "Choose a file" step. Small text moved from `--color-ink-faint` to `--color-ink-soft`, and decorative icons got `aria-hidden`. New pure models with tests. After: typecheck clean, lint clean, tests 2510 passed / 535 skipped, web typecheck clean, web build passes with the CI env values. Reviewer agent re-ran all checks: PASS.
 - Result: PR (link added on open)
 - Needs owner: review. Not verified: browser layout, focus order, how the new section looks; the contrast change is a token swap only.
 
