@@ -21,7 +21,7 @@ import { employerName, employmentTypeLabel, formatSalary, remoteTypeLabel } from
 function MetaItem({ icon: Icon, children }: { icon: typeof MapPin; children: React.ReactNode }) {
   return (
     <li className="flex items-center gap-1.5">
-      <Icon className="h-4 w-4 shrink-0 text-[var(--color-ink-faint)]" aria-hidden="true" />
+      <Icon className="h-4 w-4 shrink-0 text-[var(--color-ink-soft)]" aria-hidden="true" />
       <span>{children}</span>
     </li>
   );

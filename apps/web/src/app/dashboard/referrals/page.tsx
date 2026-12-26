@@ -4,6 +4,8 @@ import { useSession } from '@/lib/auth-context';
 import { listReferrals } from '@/lib/services/referrals';
 import { useResource } from '@/lib/use-resource';
 import { ResourceError } from '@/components/dashboard/ResourceError';
+import { formatCountLabel } from '@/components/dashboard/overview-model';
+import { contactLine, relevanceLabel } from '@/components/dashboard/referral-card-model';
 import { SkeletonGroup } from '@/components/dashboard/SkeletonGroup';
 import { Badge, Card, CardDescription, CardTitle, Skeleton, fadeUp, staggerContainer } from '@atlas/ui';
 import { motion } from 'framer-motion';
@@ -14,8 +16,13 @@ export default function ReferralsPage() {
 
   return (
     <div>
-      <h1 className="font-[var(--font-display)] text-2xl font-medium text-[var(--color-ink)]">Referrals</h1>
+      <h1 className="font-[var(--font-display)] text-3xl font-medium text-[var(--color-ink)]">Referrals</h1>
       <p className="mt-1 text-[var(--color-ink-soft)]">People at companies you&apos;ve already applied to.</p>
+      {!referrals.loading && !referrals.error && referrals.data && referrals.data.items.length > 0 ? (
+        <p role="status" aria-live="polite" className="mt-2 text-sm tabular-nums text-[var(--color-ink-soft)]">
+          {formatCountLabel(referrals.data.items.length, false, 'lead', 'leads')}
+        </p>
+      ) : null}
 
       {referrals.loading ? (
         <SkeletonGroup label="Loading referral leads…" className="mt-6 grid gap-4 sm:grid-cols-2">
@@ -33,24 +40,26 @@ export default function ReferralsPage() {
           </CardDescription>
         </Card>
       ) : (
-        <motion.div initial="hidden" animate="visible" variants={staggerContainer} className="mt-6 grid gap-4 sm:grid-cols-2">
+        <motion.ul role="list" initial="hidden" animate="visible" variants={staggerContainer} className="mt-6 grid gap-4 sm:grid-cols-2">
           {referrals.data?.items.map((candidate) => (
-            <motion.div key={candidate.contact.contact_id} variants={fadeUp}>
+            <motion.li key={candidate.contact.contact_id} variants={fadeUp}>
               <Card>
                 <CardTitle>{candidate.contact.full_name ?? 'Unnamed contact'}</CardTitle>
                 <CardDescription className="mt-1">
-                  {candidate.contact.title ?? 'Role unknown'} at {candidate.company.name}
+                  {contactLine(candidate.contact, candidate.company)}
                 </CardDescription>
-                <div className="mt-3 flex items-center gap-2">
-                  <Badge variant="accent">
-                    {candidate.contact.relevance_score !== null ? `${Math.round(candidate.contact.relevance_score * 100)}% relevant` : 'Relevance unknown'}
-                  </Badge>
-                  {candidate.contact.email ? <Badge variant="neutral">{candidate.contact.email}</Badge> : null}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Badge variant="accent">{relevanceLabel(candidate.contact.relevance_score)}</Badge>
+                  {candidate.contact.email ? (
+                    <Badge variant="neutral" className="break-all">
+                      {candidate.contact.email}
+                    </Badge>
+                  ) : null}
                 </div>
               </Card>
-            </motion.div>
+            </motion.li>
           ))}
-        </motion.div>
+        </motion.ul>
       )}
     </div>
   );

@@ -91,12 +91,12 @@ export default function SettingsPage() {
           A JSON file with your account details, resumes (parsed text and profile), applications and their history,
           messages, job match scores, activity records, and any organization or student records.
         </CardDescription>
-        <p className="mt-3 text-xs text-[var(--color-ink-faint)]">
+        <p className="mt-3 text-xs text-[var(--color-ink-soft)]">
           It does not include your original resume files, passwords or sign-in tokens, or anything about other people. If
           your data is very large, parts may be left out to keep the file small, and the file lists what was left out.
         </p>
         <Button className="mt-4" variant="secondary" onClick={() => void handleDownload()} disabled={!accessToken || download.phase === 'working'}>
-          <Download className="h-4 w-4" />
+          <Download aria-hidden="true" className="h-4 w-4" />
           {download.phase === 'working' ? 'Preparing…' : 'Download my data'}
         </Button>
         {download.phase === 'done' ? (
@@ -164,7 +164,7 @@ export default function SettingsPage() {
               className="max-w-xs"
             />
             <Button type="submit" variant="destructive" className="mt-4" disabled={!accessToken || !confirmed || removing}>
-              <Trash2 className="h-4 w-4" />
+              <Trash2 aria-hidden="true" className="h-4 w-4" />
               {removing ? 'Deleting…' : 'Delete my account'}
             </Button>
             {removal.phase === 'error' ? (

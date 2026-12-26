@@ -13,6 +13,7 @@ import {
   pipelineSummary,
   type NextStep,
 } from '@/components/dashboard/overview-model';
+import { pickTopMatches, toTopMatchCard, topMatchesSummary } from '@/components/dashboard/top-matches-model';
 import { useSession } from '@/lib/auth-context';
 import { getRecommendations } from '@/lib/services/jobs';
 import { listApplications } from '@/lib/services/applications';
@@ -20,7 +21,7 @@ import { listReferrals } from '@/lib/services/referrals';
 import { listResumes } from '@/lib/services/profile';
 import { statusLabel, statusVariant } from '@/lib/status-badge';
 import { useResource } from '@/lib/use-resource';
-import { Badge, Button, Card, CardDescription, CardTitle, Skeleton, fadeUp, staggerContainer } from '@atlas/ui';
+import { Badge, Button, Card, CardDescription, CardTitle, ProgressRing, Skeleton, fadeUp, staggerContainer } from '@atlas/ui';
 import { motion } from 'framer-motion';
 import { ArrowRight, FileText, RefreshCw, SendHorizontal, Search, Users } from 'lucide-react';
 import Link from 'next/link';
@@ -177,6 +178,8 @@ export default function DashboardOverviewPage() {
   const applicationItems = applications.data?.items ?? [];
   const applicationsHaveMore = hasMorePages(applications.data);
   const pipeline = pipelineSummary(applicationItems);
+  const jobsHaveMore = hasMorePages(jobs.data);
+  const topMatches = pickTopMatches(jobs.data?.items ?? []).map(toTopMatchCard);
 
   return (
     <div className="flex flex-col gap-8">
@@ -260,6 +263,78 @@ export default function DashboardOverviewPage() {
             hint="Contacts on file"
           />
         </motion.ul>
+      </section>
+
+      <section aria-labelledby="top-matches-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="top-matches-heading" className={SECTION_HEADING}>
+            Top matches
+          </h2>
+          {!jobs.error && topMatches.length > 0 ? (
+            <Link href="/dashboard/jobs" className={TEXT_LINK}>
+              View all matches
+              <span className="sr-only"> ({topMatchesSummary(jobCount, jobsHaveMore)})</span>
+            </Link>
+          ) : null}
+        </div>
+
+        {jobs.loading ? (
+          <SkeletonGroup label="Loading top matches…" className="mt-3 grid gap-3 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-24 w-full" />
+            ))}
+          </SkeletonGroup>
+        ) : jobs.error ? (
+          <Card className="mt-3">
+            <CardDescription>We couldn&apos;t load your job matches.</CardDescription>
+          </Card>
+        ) : topMatches.length === 0 ? (
+          <Card className="mt-3">
+            <CardTitle>No job matches yet</CardTitle>
+            <CardDescription className="mt-1">Matches are scored against your resume once jobs are available.</CardDescription>
+            <Button asChild variant="secondary" className="mt-5">
+              <Link href="/dashboard/jobs">Browse job matches</Link>
+            </Button>
+          </Card>
+        ) : (
+          <>
+            <p className="mt-1 text-xs tabular-nums text-[var(--color-ink-soft)]">
+              {topMatchesSummary(jobCount, jobsHaveMore)}. Scored against your resume.
+            </p>
+            <ul role="list" className="mt-3 grid gap-3 sm:grid-cols-3">
+              {topMatches.map((match) => (
+                <li key={match.jobId}>
+                  <Card interactive className="relative flex h-full gap-3 p-4 focus-within:border-[var(--color-accent)]/60">
+                    <div role="img" aria-label={match.percentLabel} className="shrink-0">
+                      {match.percent !== null ? (
+                        <ProgressRing value={match.percent} size={48} strokeWidth={5} />
+                      ) : (
+                        <div className="flex h-12 w-12 items-center justify-center rounded-full border-[5px] border-[var(--color-line)] text-sm text-[var(--color-ink-soft)]">
+                          —
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm font-medium text-[var(--color-ink)]">
+                        {/* The overlay makes the whole card the link target while the title stays the accessible name. */}
+                        <Link
+                          href={match.href}
+                          className="after:absolute after:inset-0 after:rounded-[var(--radius-card)] focus-visible:outline-none"
+                        >
+                          {match.title}
+                        </Link>
+                      </p>
+                      {match.employer ? (
+                        <p className="mt-0.5 break-words text-sm text-[var(--color-ink-soft)]">{match.employer}</p>
+                      ) : null}
+                      <p className="mt-0.5 break-words text-xs text-[var(--color-ink-soft)]">{match.metaLine}</p>
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
 
       {/* After a failed refetch the hook still holds the old data, so an error must hide the strip rather than show stale counts. */}
