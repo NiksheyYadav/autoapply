@@ -52,13 +52,13 @@ export default function ResumePage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-[var(--font-display)] text-2xl font-medium text-[var(--color-ink)]">Resume</h1>
+          <h1 className="font-[var(--font-display)] text-3xl font-medium text-[var(--color-ink)]">Resume</h1>
           <p className="mt-1 text-[var(--color-ink-soft)]">Parsed automatically — skills, experience, and an ATS score.</p>
         </div>
         <Button onClick={() => fileInputRef.current?.click()} disabled={uploading}>
-          <Upload className="h-4 w-4" />
+          <Upload aria-hidden="true" className="h-4 w-4" />
           {uploading ? 'Uploading…' : 'Upload resume'}
         </Button>
         <input
@@ -70,7 +70,7 @@ export default function ResumePage() {
           onChange={(e) => void handleFileSelected(e)}
         />
       </div>
-      <p className="mt-2 text-xs text-[var(--color-ink-faint)]">PDF, DOCX, or TXT — up to 4 MB.</p>
+      <p className="mt-2 text-xs text-[var(--color-ink-soft)]">PDF, DOCX, or TXT — up to 4 MB.</p>
 
       {uploadError ? (
         <p role="alert" className="mt-3 text-sm text-[var(--color-serious)]">
@@ -90,6 +90,14 @@ export default function ResumePage() {
         <Card className="mt-6">
           <CardTitle>No resume yet</CardTitle>
           <CardDescription className="mt-1">Upload one to get matched against active jobs.</CardDescription>
+          <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-[var(--color-ink-soft)]">
+            <li>Choose a file: PDF, DOCX, or TXT, up to 4 MB.</li>
+            <li>Atlas parses it and gives it an ATS score.</li>
+          </ol>
+          <Button variant="secondary" className="mt-5" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+            <Upload aria-hidden="true" className="h-4 w-4" />
+            Choose a file
+          </Button>
         </Card>
       ) : (
         <Card className="mt-6 flex flex-col items-start gap-6 sm:flex-row sm:items-center">
