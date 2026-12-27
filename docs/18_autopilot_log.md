@@ -12,6 +12,12 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-28 UTC — A10 (slice 4)
+- Baseline: typecheck clean, lint clean, tests 2510 passed / 535 skipped (main `b80395c`)
+- Did: dashboard overhaul slice 4 in `apps/web` only, no new dependencies, no `packages/types` change. Job detail page: header card with a labelled facts list and a separate match card (reasons trimmed and de-duplicated, percent only because the repo defines no strength threshold), labelled sections for the role, resume, resume check and apply, and a matching loading skeleton. Message card: meta line, "To" line, bordered message text block, and actions driven by a pure model. New pure helpers with tests. After: typecheck clean, lint clean, tests 2533 passed / 535 skipped, web typecheck clean, web build passes with the CI env values. Not verified: layout, focus order and screen-reader output in a browser (no browser in the sandbox, no DOM tests, no screenshots).
+- Result: PR link added on open
+- Needs owner: review; the DOM test library decision is still open
+
 ## 2026-12-27 UTC — A10 (slice 3)
 - Baseline: typecheck clean, lint clean, tests 2493 passed / 535 skipped (main `f8130f9`)
 - Did: dashboard overhaul slice 3 in `apps/web` only, no new dependencies, no `packages/types` change. Home page has a "Top matches" section (best three of the matches already loaded, with loading, error and empty states and a "View all matches" link). Referrals and messages pages share the slice 1-2 header and show a live count; referral relevance and contact line come from a pure model; referral cards are a list. The resume page header wraps, and its empty state has a "Choose a file" step. Small text moved from `--color-ink-faint` to `--color-ink-soft`, and decorative icons got `aria-hidden`. New pure models with tests. After: typecheck clean, lint clean, tests 2510 passed / 535 skipped, web typecheck clean, web build passes with the CI env values. Reviewer agent re-ran all checks: PASS.

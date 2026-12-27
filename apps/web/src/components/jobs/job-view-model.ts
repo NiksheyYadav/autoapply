@@ -1,3 +1,4 @@
+import { formatServiceDate } from '../applications/timestamp';
 import type { EmploymentType, Job, RemoteType } from '@atlas/types';
 
 const REMOTE_LABELS: Record<RemoteType, string> = {
@@ -62,11 +63,63 @@ function formatAmount(amount: number, currency: string | null): string {
 export function formatSalary(job: Pick<Job, 'salary_min' | 'salary_max' | 'salary_currency'>): string | null {
   const { salary_min: min, salary_max: max, salary_currency: currency } = job;
   if (min !== null && max !== null) {
-    return min === max ? formatAmount(min, currency) : `${formatAmount(min, currency)} – ${formatAmount(max, currency)}`;
+    return min === max
+      ? formatAmount(min, currency)
+      : `${formatAmount(min, currency)} – ${formatAmount(max, currency)}`;
   }
   if (min !== null) return `From ${formatAmount(min, currency)}`;
   if (max !== null) return `Up to ${formatAmount(max, currency)}`;
   return null;
+}
+
+export type JobFactKey = 'location' | 'remote' | 'employment' | 'salary' | 'posted';
+
+export interface JobFact {
+  key: JobFactKey;
+  label: string;
+  value: string;
+}
+
+type JobFactsInput = Pick<
+  Job,
+  'location' | 'remote_type' | 'employment_type' | 'salary_min' | 'salary_max' | 'salary_currency' | 'posted_at'
+>;
+
+/**
+ * The facts line under a job's title, in display order. Empty values (no salary,
+ * no or unreadable posted date) are dropped; a missing location keeps its
+ * fallback so the line never silently loses it.
+ */
+export function jobFacts(job: JobFactsInput): JobFact[] {
+  const facts: JobFact[] = [
+    { key: 'location', label: 'Location', value: job.location?.trim() || 'Location not stated' },
+    { key: 'remote', label: 'Work arrangement', value: remoteTypeLabel(job.remote_type) },
+    {
+      key: 'employment',
+      label: 'Employment type',
+      value: employmentTypeLabel(job.employment_type),
+    },
+  ];
+  const salary = formatSalary(job);
+  if (salary) facts.push({ key: 'salary', label: 'Salary', value: salary });
+  const posted = formatServiceDate(job.posted_at, { fallback: '' });
+  if (posted) facts.push({ key: 'posted', label: 'Posted', value: `Posted ${posted}` });
+  return facts.filter((fact) => fact.value.trim().length > 0);
+}
+
+/** Match reasons from the API as clean display lines: trimmed, non-empty strings only, no repeats, in order. */
+export function matchReasonsList(reasons: unknown): string[] {
+  if (!Array.isArray(reasons)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const reason of reasons) {
+    if (typeof reason !== 'string') continue;
+    const trimmed = reason.trim();
+    if (trimmed.length === 0 || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    result.push(trimmed);
+  }
+  return result;
 }
 
 const NAMED_ENTITIES: Record<string, string> = {

@@ -10,12 +10,14 @@ import * as React from 'react';
 import {
   buildMailtoUrl,
   canOpenInMailApp,
-  canRecordAsSent,
   copyText,
   describeMarkSentFailure,
   formatMessageForCopy,
+  messageActionState,
+  messageMetaLine,
   messageStatusLabel,
   messageStatusNote,
+  recipientLabel,
 } from './draft-actions';
 
 /** How long "Copied" stays on the button before it goes back to "Copy message". */
@@ -51,6 +53,7 @@ export function MessageCard({ message, accessToken, recipient }: MessageCardProp
     ? buildMailtoUrl({ to: recipient, subject: current.subject, body: current.body })
     : null;
   const note = messageStatusNote(current.status);
+  const actions = messageActionState(current.status, mailto !== null);
 
   React.useEffect(
     () => () => {
@@ -87,49 +90,71 @@ export function MessageCard({ message, accessToken, recipient }: MessageCardProp
   return (
     <Card className="py-4" role="group" aria-labelledby={titleId}>
       <div className="flex items-start justify-between gap-3">
-        <CardTitle id={titleId} className="text-base">
-          {current.subject ?? '(no subject)'}
-        </CardTitle>
+        <div className="min-w-0">
+          <CardTitle id={titleId} className="break-words text-base">
+            {current.subject ?? '(no subject)'}
+          </CardTitle>
+          <p className="mt-1 text-xs text-[var(--color-ink-soft)]">{messageMetaLine(current)}</p>
+        </div>
         <Badge variant={statusVariant(current.status)} className="shrink-0">
           {messageStatusLabel(current.status)}
         </Badge>
       </div>
 
-      <p className="mt-3 whitespace-pre-wrap break-words rounded-[var(--radius-control)] border border-[var(--color-line)] bg-[var(--color-canvas-raised)] p-3 text-sm text-[var(--color-ink)]">
-        {current.body}
+      <p className="mt-3 text-sm text-[var(--color-ink-soft)]">
+        <span className="font-medium text-[var(--color-ink)]">To:</span> {recipientLabel(recipient)}
       </p>
+
+      <div className="mt-2">
+        <span className="sr-only">Message text</span>
+        <p className="whitespace-pre-wrap break-words rounded-[var(--radius-control)] border border-[var(--color-line)] bg-[var(--color-canvas-raised)] p-3 text-sm leading-relaxed text-[var(--color-ink)]">
+          {current.body}
+        </p>
+      </div>
 
       {note ? <CardDescription className="mt-3">{note}</CardDescription> : null}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button type="button" variant="secondary" size="sm" onClick={() => void handleCopy()}>
-          {copy === 'copied' ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-          {copy === 'copied' ? 'Copied' : 'Copy message'}
-        </Button>
-
-        {canOpenInMailApp(current.status) ? (
-          mailto ? (
-            <Button asChild variant="secondary" size="sm">
-              <a href={mailto}>
-                <Mail className="h-4 w-4" aria-hidden="true" />
-                Open in my email app
-              </a>
-            </Button>
-          ) : (
-            <CardDescription>Too long to open in an email app. Use Copy message instead.</CardDescription>
-          )
+        {actions.showCopy ? (
+          <Button type="button" variant="secondary" size="sm" onClick={() => void handleCopy()}>
+            {copy === 'copied' ? (
+              <Check className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Copy className="h-4 w-4" aria-hidden="true" />
+            )}
+            {copy === 'copied' ? 'Copied' : 'Copy message'}
+          </Button>
         ) : null}
 
-        {canRecordAsSent(current.status) ? (
-          <Button type="button" size="sm" onClick={() => void handleRecordSent()} disabled={saving} aria-describedby={helpId}>
+        {actions.showMailto && mailto ? (
+          <Button asChild variant="secondary" size="sm">
+            <a href={mailto}>
+              <Mail className="h-4 w-4" aria-hidden="true" />
+              Open in my email app
+            </a>
+          </Button>
+        ) : null}
+        {actions.showMailtoTooLong ? (
+          <CardDescription>Too long to open in an email app. Use Copy message instead.</CardDescription>
+        ) : null}
+
+        {actions.showRecordSent ? (
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void handleRecordSent()}
+            disabled={saving}
+            aria-describedby={helpId}
+          >
             {saving ? 'Saving…' : 'I sent this'}
           </Button>
         ) : null}
       </div>
 
-      {canRecordAsSent(current.status) ? (
+      {actions.showRecordSent ? (
         <CardDescription id={helpId} className="mt-2">
-          Atlas does not send email. After you send this yourself, choose “I sent this” to record it. That cannot be undone.
+          Atlas does not send email. After you send this yourself, choose “I sent this” to record it. That cannot be
+          undone.
         </CardDescription>
       ) : null}
 

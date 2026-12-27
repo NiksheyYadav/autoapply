@@ -8,8 +8,12 @@ import {
   copyText,
   describeMarkSentFailure,
   formatMessageForCopy,
+  messageActionState,
+  messageChannelLabel,
+  messageMetaLine,
   messageStatusLabel,
   messageStatusNote,
+  recipientLabel,
   recipientsByContactId,
   safeRecipient,
   toHeaderValue,
@@ -336,5 +340,108 @@ describe('recipientsByContactId', () => {
 
   it('is empty for an empty list', () => {
     expect(recipientsByContactId([]).size).toBe(0);
+  });
+});
+
+describe('messageChannelLabel', () => {
+  it('names the known channels and falls back for an unknown one', () => {
+    expect(messageChannelLabel('email')).toBe('Email');
+    expect(messageChannelLabel('linkedin')).toBe('LinkedIn');
+    expect(messageChannelLabel('in_app')).toBe('In-app message');
+    expect(messageChannelLabel('carrier_pigeon')).toBe('Carrier pigeon');
+  });
+});
+
+describe('messageMetaLine', () => {
+  const base = {
+    channel: 'email',
+    status: 'draft',
+    created_at: '2026-10-27T12:00:00Z',
+    sent_at: null,
+  } as const;
+
+  it('shows the channel and creation date for a draft', () => {
+    expect(messageMetaLine(base)).toMatch(/^Email · Created .*2026$/);
+  });
+
+  it('shows the marked-sent date for a sent message with sent_at', () => {
+    expect(messageMetaLine({ ...base, status: 'sent', sent_at: '2026-11-02T09:00:00Z' })).toMatch(
+      /^Email · Marked sent .*2026$/,
+    );
+  });
+
+  it('falls back to the creation date for a sent message without sent_at', () => {
+    expect(messageMetaLine({ ...base, status: 'sent' })).toMatch(/^Email · Created /);
+  });
+
+  it('leaves the date out when it cannot be read', () => {
+    expect(messageMetaLine({ ...base, created_at: 'garbage' })).toBe('Email');
+  });
+
+  it('does not throw on an unknown channel', () => {
+    expect(messageMetaLine({ ...base, channel: 'fax' as never }).startsWith('Fax · Created')).toBe(true);
+  });
+});
+
+describe('recipientLabel', () => {
+  it('says there is no address for null or blank', () => {
+    expect(recipientLabel(null)).toBe('No address on file');
+    expect(recipientLabel('   ')).toBe('No address on file');
+  });
+
+  it('returns a valid address trimmed', () => {
+    expect(recipientLabel(' ada@example.com ')).toBe('ada@example.com');
+  });
+});
+
+describe('messageActionState', () => {
+  it('offers copy, mail and record-sent for a draft with a mailto link', () => {
+    expect(messageActionState('draft', true)).toEqual({
+      showCopy: true,
+      showMailto: true,
+      showMailtoTooLong: false,
+      showRecordSent: true,
+    });
+  });
+
+  it('flags a too-long link for a draft without one', () => {
+    expect(messageActionState('draft', false)).toEqual({
+      showCopy: true,
+      showMailto: false,
+      showMailtoTooLong: true,
+      showRecordSent: true,
+    });
+  });
+
+  it('treats scheduled like a draft', () => {
+    expect(messageActionState('scheduled', true).showRecordSent).toBe(true);
+    expect(messageActionState('scheduled', true).showMailto).toBe(true);
+  });
+
+  it('lets a failed message be copied and mailed but not recorded', () => {
+    expect(messageActionState('failed', true)).toEqual({
+      showCopy: true,
+      showMailto: true,
+      showMailtoTooLong: false,
+      showRecordSent: false,
+    });
+  });
+
+  it('only offers copy once a message is sent', () => {
+    expect(messageActionState('sent', false)).toEqual({
+      showCopy: true,
+      showMailto: false,
+      showMailtoTooLong: false,
+      showRecordSent: false,
+    });
+  });
+
+  it('only offers copy for an unknown status', () => {
+    expect(messageActionState('mystery', true)).toEqual({
+      showCopy: true,
+      showMailto: false,
+      showMailtoTooLong: false,
+      showRecordSent: false,
+    });
   });
 });
