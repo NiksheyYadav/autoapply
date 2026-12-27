@@ -37,7 +37,7 @@ function BackLink() {
   return (
     <Link
       href="/dashboard/jobs"
-      className="inline-flex items-center gap-1.5 rounded text-sm text-[var(--color-ink-soft)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+      className="inline-flex items-center gap-1.5 rounded text-sm text-[var(--color-ink-soft)] hover:text-[var(--color-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-canvas)]"
     >
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
       Back to job matches
@@ -56,13 +56,21 @@ export default function JobDetailPage() {
       <BackLink />
 
       {lookup.loading ? (
-        <SkeletonGroup label="Loading job…" className="mt-4 flex max-w-4xl flex-col gap-6">
-          <Card>
-            <Skeleton className="h-8 w-2/3" />
-            <Skeleton className="mt-3 h-4 w-1/2" />
-            <Skeleton className="mt-5 h-6 w-full" />
-          </Card>
+        <SkeletonGroup label="Loading job…" className="mt-4 flex max-w-5xl flex-col gap-6">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+            <Card className="min-w-0 flex-1">
+              <Skeleton className="h-8 w-2/3" />
+              <Skeleton className="mt-3 h-4 w-1/2" />
+              <Skeleton className="mt-4 h-5 w-full" />
+              <Skeleton className="mt-5 h-6 w-3/4" />
+            </Card>
+            <Card className="lg:w-64 lg:shrink-0">
+              <Skeleton className="h-16 w-16 rounded-full" />
+              <Skeleton className="mt-3 h-4 w-full" />
+            </Card>
+          </div>
           <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-24 w-full" />
         </SkeletonGroup>
       ) : lookup.error ? (
         <ResourceError what="this job" onRetry={lookup.reload} />

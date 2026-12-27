@@ -1,3 +1,6 @@
+import { formatServiceDate } from '../applications/timestamp';
+import type { Message } from '@atlas/types';
+
 /**
  * Pure helpers behind the Messages page. Atlas does not send email: it shows a
  * draft, and the person copies it or opens it in their own mail app. Nothing in
@@ -23,9 +26,8 @@ const BODY_CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
 
 /** `encodeURIComponent` throws on a lone surrogate; swap each one for U+FFFD and keep valid pairs. */
 function withoutLoneSurrogates(value: string): string {
-  return value.replace(
-    /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g,
-    (match) => (match.length === 2 ? match : '\uFFFD'),
+  return value.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, (match) =>
+    match.length === 2 ? match : '\uFFFD',
   );
 }
 
@@ -40,7 +42,9 @@ export function toHeaderValue(value: string): string {
 
 /** Body text with every line break as CRLF (what RFC 6068 wants in a `body` field) and no stray control characters. */
 export function toMailBody(value: string): string {
-  return withoutLoneSurrogates(value).replace(BODY_CONTROLS, '').replace(/\r\n|\r|\n|\u2028|\u2029/g, '\r\n');
+  return withoutLoneSurrogates(value)
+    .replace(BODY_CONTROLS, '')
+    .replace(/\r\n|\r|\n|\u2028|\u2029/g, '\r\n');
 }
 
 const LOCAL_PART = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
@@ -186,4 +190,57 @@ export function recipientsByContactId(items: readonly ContactWithEmail[]): Map<s
     if (address !== null) recipients.set(contact.contact_id, address);
   }
   return recipients;
+}
+
+const CHANNEL_LABELS: Record<string, string> = {
+  email: 'Email',
+  linkedin: 'LinkedIn',
+  sms: 'Text message',
+  in_app: 'In-app message',
+};
+
+/** A readable channel name; an unknown channel falls back to its raw value, capitalised. */
+export function messageChannelLabel(channel: string): string {
+  const known = CHANNEL_LABELS[channel];
+  if (known) return known;
+  const text = channel.trim().replaceAll('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * The small line under a message's subject: the channel, then when it was
+ * created or (for a message the person recorded as sent) when it was marked sent.
+ * A sent message with no readable `sent_at` falls back to its creation date.
+ */
+export function messageMetaLine(message: Pick<Message, 'channel' | 'status' | 'created_at' | 'sent_at'>): string {
+  const channel = messageChannelLabel(message.channel);
+  const sentOn = message.status === 'sent' ? formatServiceDate(message.sent_at, { fallback: '' }) : '';
+  if (sentOn) return `${channel} · Marked sent ${sentOn}`;
+  const createdOn = formatServiceDate(message.created_at, { fallback: '' });
+  return createdOn ? `${channel} · Created ${createdOn}` : channel;
+}
+
+/** What to show for "To": the address, or a plain statement that there is none. */
+export function recipientLabel(recipient: string | null): string {
+  const trimmed = recipient?.trim();
+  return trimmed ? trimmed : 'No address on file';
+}
+
+export interface MessageActionState {
+  showCopy: boolean;
+  showMailto: boolean;
+  /** Mail app is allowed for this status but the link would be too long. */
+  showMailtoTooLong: boolean;
+  showRecordSent: boolean;
+}
+
+/** Which actions a message offers, from its status and whether a usable `mailto:` link could be built. */
+export function messageActionState(status: string, hasMailto: boolean): MessageActionState {
+  const mailAllowed = canOpenInMailApp(status);
+  return {
+    showCopy: true,
+    showMailto: mailAllowed && hasMailto,
+    showMailtoTooLong: mailAllowed && !hasMailto,
+    showRecordSent: canRecordAsSent(status),
+  };
 }

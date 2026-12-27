@@ -3,8 +3,9 @@
 import { useSession } from '@/lib/auth-context';
 import { getRecommendations } from '@/lib/services/jobs';
 import { useResource } from '@/lib/use-resource';
-import { ProgressRing, Skeleton } from '@atlas/ui';
-import { matchPercent } from './job-view-model';
+import { Card, ProgressRing, Skeleton } from '@atlas/ui';
+import * as React from 'react';
+import { matchPercent, matchReasonsList } from './job-view-model';
 
 /**
  * How many recommendations to scan for this job's score. There is no
@@ -21,32 +22,45 @@ const RECOMMENDATION_SCAN_LIMIT = 50;
  */
 export function JobMatchSummary({ jobId }: { jobId: string }) {
   const { user, accessToken } = useSession();
+  const reasonsId = React.useId();
   const recommendations = useResource(
     () => getRecommendations(user!.user_id, accessToken!, RECOMMENDATION_SCAN_LIMIT),
     [accessToken, user?.user_id],
   );
 
   if (recommendations.loading) {
-    return <Skeleton className="h-16 w-16 shrink-0 rounded-full" aria-hidden="true" />;
+    return (
+      <Card className="flex items-center justify-center lg:w-64 lg:shrink-0" aria-hidden="true">
+        <Skeleton className="h-16 w-16 rounded-full" />
+      </Card>
+    );
   }
 
   const match = recommendations.data?.items.find((item) => item.job.job_id === jobId);
   const percent = match ? matchPercent(match.score) : null;
   if (!match || percent === null) return null;
+  const reasons = matchReasonsList(match.reasons);
 
   return (
-    <div className="flex items-start gap-4 sm:flex-col sm:items-end sm:text-right">
+    <Card className="flex items-start gap-4 lg:w-64 lg:shrink-0 lg:flex-col">
       <ProgressRing value={percent} size={72} strokeWidth={7} label="match" />
-      {match.reasons.length > 0 ? (
-        <div className="max-w-xs sm:max-w-[16rem]">
-          <p className="text-xs font-medium text-[var(--color-ink-soft)]">Why it matched</p>
-          <ul className="mt-1 space-y-1 text-xs text-[var(--color-ink-soft)]">
-            {match.reasons.map((reason, index) => (
-              <li key={`${index}:${reason}`}>{reason}</li>
+      {reasons.length > 0 ? (
+        <div className="min-w-0">
+          <h2 id={reasonsId} className="text-sm font-medium text-[var(--color-ink)]">
+            Why it matched
+          </h2>
+          <ul
+            aria-labelledby={reasonsId}
+            className="mt-1.5 list-disc space-y-1 pl-4 text-sm text-[var(--color-ink-soft)]"
+          >
+            {reasons.map((reason) => (
+              <li key={reason} className="break-words">
+                {reason}
+              </li>
             ))}
           </ul>
         </div>
       ) : null}
-    </div>
+    </Card>
   );
 }
