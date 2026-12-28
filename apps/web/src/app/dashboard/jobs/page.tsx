@@ -7,7 +7,7 @@ import { ResourceError } from '@/components/dashboard/ResourceError';
 import { formatCountLabel, hasMorePages } from '@/components/dashboard/overview-model';
 import { toJobCardDisplay } from '@/components/jobs/jobs-list-model';
 import { SkeletonGroup } from '@/components/dashboard/SkeletonGroup';
-import { Badge, Card, CardDescription, CardTitle, ProgressRing, Skeleton, fadeUp, staggerContainer } from '@atlas/ui';
+import { Badge, Button, Card, CardDescription, CardTitle, ProgressRing, Skeleton, fadeUp, staggerContainer } from '@atlas/ui';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 
@@ -39,6 +39,9 @@ export default function JobsPage() {
           <CardDescription className="mt-1">
             Matches appear once you&apos;ve uploaded a resume and it has been scored against open roles. Check back shortly.
           </CardDescription>
+          <Button asChild className="mt-4">
+            <Link href="/dashboard/resume">Upload a resume</Link>
+          </Button>
         </Card>
       ) : (
         <motion.div
