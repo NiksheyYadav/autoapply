@@ -12,10 +12,10 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
-## 2026-12-29 UTC — A10 (slice 5)
+## 2026-12-28 UTC — A10 (slice 5)
 - Baseline: typecheck clean, lint clean, tests 2533 passed / 535 skipped (main `ee400d6`)
 - Did: dashboard overhaul slice 5 in `apps/web` only, no new dependencies, no `packages/types` change. Settings page: h1 matches the other pages, each card is a labelled section with an h2, button labels and the delete-disabled rule come from pure helpers (all copy and behaviour unchanged). Dashboard error state shows "Reference: <digest>" when present and focuses the alert. Loading state is generic instead of mirroring the home page. Jobs empty state links to the resume page. New pure helpers with tests. After: typecheck clean, lint clean, tests 2552 passed / 535 skipped, web typecheck clean, web build passes with the CI env values. Reviewer agent re-ran all checks: PASS. Not verified: layout, focus on the alert and heading order in a browser (no browser, no DOM tests, no screenshots).
-- Result: PR (link added on open)
+- Result: PR #53 (https://github.com/NiksheyYadav/autoapply/pull/53), merged 2026-12-28 (merge commit 9b6bd96). CI green on the final head; Codex review completed with no findings; Copilot was out of quota, so the quota rule applied (recorded in the PR).
 - Needs owner: review; the DOM test library decision is still open
 
 ## 2026-12-28 UTC — A10 (slice 4)
