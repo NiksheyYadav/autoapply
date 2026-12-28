@@ -9,7 +9,14 @@ import {
   isDeleteConfirmed,
   saveBlob,
 } from '@/lib/services/privacy';
-import { Button, Card, CardDescription, CardTitle, Input, Label } from '@atlas/ui';
+import {
+  DELETED_ITEMS,
+  deleteButtonLabel,
+  downloadButtonLabel,
+  failedFilesMessage,
+  isDeleteDisabled,
+} from '@/components/settings/settings-model';
+import { Button, Card, CardDescription, Input, Label } from '@atlas/ui';
 import { Download, Trash2 } from 'lucide-react';
 import * as React from 'react';
 
@@ -21,15 +28,6 @@ type RemovalState =
   | { phase: 'error'; message: string }
   /** The account is gone, but some stored files could not be removed: say so before leaving the page. */
   | { phase: 'deleted-with-notice'; failedFiles: number };
-
-const DELETED_ITEMS = [
-  'Your profile and your sign-in account.',
-  'Your resumes: the parsed text and profile, and the uploaded files.',
-  'Your applications and their history.',
-  'Your messages and drafts.',
-  'Your job match scores and activity records.',
-  'Your organization memberships and student records. A personal workspace you are the only member of is deleted with them.',
-];
 
 export default function SettingsPage() {
   const { accessToken, logout } = useSession();
@@ -80,13 +78,14 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="font-[var(--font-display)] text-2xl font-medium text-[var(--color-ink)]">Your data</h1>
+      <h1 className="font-[var(--font-display)] text-3xl font-medium text-[var(--color-ink)]">Your data</h1>
       <p className="mt-1 text-[var(--color-ink-soft)]">
         Download a copy of what Atlas holds about you, or delete your account and the data tied to it.
       </p>
 
-      <Card className="mt-6">
-        <CardTitle>Download my data</CardTitle>
+      <section aria-labelledby="download-heading" className="mt-6">
+        <Card>
+          <h2 id="download-heading" className="font-[var(--font-display)] text-lg font-medium text-[var(--color-ink)]">Download my data</h2>
         <CardDescription className="mt-1">
           A JSON file with your account details, resumes (parsed text and profile), applications and their history,
           messages, job match scores, activity records, and any organization or student records.
@@ -97,7 +96,7 @@ export default function SettingsPage() {
         </p>
         <Button className="mt-4" variant="secondary" onClick={() => void handleDownload()} disabled={!accessToken || download.phase === 'working'}>
           <Download aria-hidden="true" className="h-4 w-4" />
-          {download.phase === 'working' ? 'Preparing…' : 'Download my data'}
+          {downloadButtonLabel(download.phase)}
         </Button>
         {download.phase === 'done' ? (
           <p role="status" className="mt-3 text-sm text-[var(--color-ink-soft)]">
@@ -109,10 +108,12 @@ export default function SettingsPage() {
             {download.message}
           </p>
         ) : null}
-      </Card>
+        </Card>
+      </section>
 
-      <Card className="mt-6">
-        <CardTitle>Delete my account</CardTitle>
+      <section aria-labelledby="delete-heading" className="mt-6">
+        <Card>
+          <h2 id="delete-heading" className="font-[var(--font-display)] text-lg font-medium text-[var(--color-ink)]">Delete my account</h2>
         <CardDescription className="mt-1">
           This permanently deletes your Atlas account and the data tied to it. It can&apos;t be undone, and you will be
           signed out.
@@ -141,9 +142,7 @@ export default function SettingsPage() {
           <div role="status" className="mt-5 rounded-[var(--radius-control)] border border-[var(--color-line)] p-4">
             <p className="text-sm font-medium text-[var(--color-ink)]">Your account has been deleted.</p>
             <p className="mt-1 text-sm text-[var(--color-ink-soft)]">
-              {removal.failedFiles === 1
-                ? '1 uploaded resume file could not be removed from storage automatically.'
-                : `${removal.failedFiles} uploaded resume files could not be removed from storage automatically.`}
+              {failedFilesMessage(removal.failedFiles)}
             </p>
             <Button className="mt-3" onClick={() => void leave()}>
               Continue
@@ -163,9 +162,9 @@ export default function SettingsPage() {
               aria-describedby={removal.phase === 'error' ? 'delete-error' : undefined}
               className="max-w-xs"
             />
-            <Button type="submit" variant="destructive" className="mt-4" disabled={!accessToken || !confirmed || removing}>
+            <Button type="submit" variant="destructive" className="mt-4" disabled={isDeleteDisabled({ hasToken: Boolean(accessToken), confirmed, removing })}>
               <Trash2 aria-hidden="true" className="h-4 w-4" />
-              {removing ? 'Deleting…' : 'Delete my account'}
+              {deleteButtonLabel(removing)}
             </Button>
             {removal.phase === 'error' ? (
               <p id="delete-error" role="alert" className="mt-3 text-sm text-[var(--color-serious)]">
@@ -174,7 +173,8 @@ export default function SettingsPage() {
             ) : null}
           </form>
         )}
-      </Card>
+        </Card>
+      </section>
     </div>
   );
 }

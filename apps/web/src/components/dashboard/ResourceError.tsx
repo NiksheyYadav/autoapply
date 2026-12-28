@@ -14,7 +14,7 @@ export function ResourceError({ what, onRetry }: { what: string; onRetry: () => 
       <CardTitle className="text-base">We couldn&apos;t load {what}</CardTitle>
       <CardDescription className="mt-1">This is usually temporary. Check your connection and try again.</CardDescription>
       <Button variant="secondary" size="sm" className="mt-4" onClick={onRetry}>
-        <RefreshCw className="h-4 w-4" />
+        <RefreshCw aria-hidden="true" className="h-4 w-4" />
         Try again
       </Button>
     </Card>
