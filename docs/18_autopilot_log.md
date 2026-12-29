@@ -15,7 +15,7 @@ Entry format:
 ## 2026-12-29 UTC — A6 (referrals)
 - Baseline: typecheck clean, lint clean, tests 2552 passed / 535 skipped (main `8a40362`)
 - Did: schema-validation tests for `services/referrals` in `services/referrals/test/validation.test.ts` (174 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database. Covers 401 handling on the three user routes, the platform-admin check before body parsing on POST /v1/contacts, body field rules, the company contacts route (query parsed after the database lookup), GET /v1/referrals, /health, /metrics, 404s, the rate limiter scope, and the query validation and check order of both drain routes. Quirks are listed in the file header comment. After: typecheck clean, lint clean, tests 2726 passed / 535 skipped, `node scripts/bundle-backend.mjs` leaves `api/` unchanged.
-- Result: PR link added on open
+- Result: PR #55 (https://github.com/NiksheyYadav/autoapply/pull/55)
 - Needs owner: review
 
 ## 2026-12-28 UTC — A10 (slice 5)
