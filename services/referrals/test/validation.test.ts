@@ -80,7 +80,23 @@ describe('referrals-service schema validation on public routes', () => {
   const adminId = randomUUID();
   const someId = randomUUID();
 
-  function open(broker: EventBroker, envOverrides: Record<string, string | undefined> = {}): FastifyInstance {
+  /**
+   * A stand-in for the query builder that answers "yes, this user has applied to
+   * the company" to any select. It lets a request get past the authorization
+   * lookup so the query validation behind it can run without a live database.
+   */
+  const appliedStub = (): unknown => {
+    const chain: Record<string, unknown> = {};
+    for (const step of ['select', 'from', 'innerJoin', 'where']) chain[step] = () => chain;
+    chain.limit = async () => [{ applicationId: randomUUID() }];
+    return chain;
+  };
+
+  function open(
+    broker: EventBroker,
+    envOverrides: Record<string, string | undefined> = {},
+    dbOverride?: unknown,
+  ): FastifyInstance {
     const env = loadReferralsServiceEnv({
       DATABASE_URL: UNREACHABLE_DATABASE_URL,
       PORT: '4006',
@@ -92,7 +108,7 @@ describe('referrals-service schema validation on public routes', () => {
     });
     const handle = createDatabase({ url: env.DATABASE_URL });
     const instance = buildApp({
-      db: handle.db,
+      db: (dbOverride ?? handle.db) as typeof handle.db,
       sql: handle.sql,
       env,
       logger: createSilentLogger(),
@@ -410,6 +426,32 @@ describe('referrals-service schema validation on public routes', () => {
     it('QUIRK: a bad query with a valid id is 503, because the query is parsed after the database lookup', async () => {
       expectEnvelope(await list(someId, 'limit=0'), 503, 'UPSTREAM_UNAVAILABLE');
       expectEnvelope(await list(someId, 'limit=abc&cursor='), 503, 'UPSTREAM_UNAVAILABLE');
+    });
+
+    describe('query validation, once the authorization lookup succeeds (stubbed database)', () => {
+      let authorizedApp: FastifyInstance;
+      const asAuthorized = (query: string) =>
+        request(
+          { method: 'GET', url: `/v1/companies/${someId}/contacts?${query}`, headers: bearer(userToken) },
+          authorizedApp,
+        );
+
+      beforeAll(async () => {
+        authorizedApp = open(createBroker({ driver: 'memory', logger: createSilentLogger() }), {}, appliedStub());
+        await authorizedApp.ready();
+      });
+
+      it.each([['limit=0'], ['limit=101'], ['limit=-5'], ['limit=1.5'], ['limit=abc']])('rejects "%s" with path "limit"', async (query) => {
+        expectEnvelope(await asAuthorized(query), 400, 'VALIDATION_ERROR', ['limit']);
+      });
+
+      it('rejects an empty cursor with path "cursor"', async () => {
+        expectEnvelope(await asAuthorized('cursor='), 400, 'VALIDATION_ERROR', ['cursor']);
+      });
+
+      it('reports both fields when limit and cursor are bad', async () => {
+        expectEnvelope(await asAuthorized('limit=0&cursor='), 400, 'VALIDATION_ERROR', ['limit', 'cursor']);
+      });
     });
 
     it('checks the id before the query: a bad id plus a bad query is 400 for company_id only', async () => {
