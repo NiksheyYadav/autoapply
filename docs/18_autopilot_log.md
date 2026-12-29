@@ -15,7 +15,7 @@ Entry format:
 ## 2026-12-29 UTC — A21
 - Baseline: typecheck clean, lint clean, tests 2552 passed / 535 skipped (main `8a40362`)
 - Did: report-only Content-Security-Policy for `apps/web` (`src/lib/csp.ts`, header added to the page rule in `next.config.ts`), no new dependencies, no `packages/types` change, enforced `frame-ancestors` header unchanged, no report endpoint. Tests in `apps/web/test/csp.test.ts`. Local production build, public pages only (Playwright, chromium): no violations on `/`, `/login`, `/privacy`, `/terms`, `/register`, `/forgot-password`; one `script-src` violation (blocked URI `eval`) each on `/contact` and `/early-access`. Dashboard not checked (needs a session).
-- Result: PR link added on open
+- Result: PR #56 (https://github.com/NiksheyYadav/autoapply/pull/56)
 - Needs owner: review, and decide on enforcing CSP later
 
 ## 2026-12-28 UTC — A10 (slice 5)
