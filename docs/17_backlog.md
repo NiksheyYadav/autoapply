@@ -121,7 +121,8 @@ Done when: the broker exposes a read-only stats call (pending count, dead count,
 
 ### A21 — Content-Security-Policy in report-only mode for `apps/web`
 
-Status: `todo`
+Status: `done`
+Note: shipped `Content-Security-Policy-Report-Only` (policy built by `apps/web/src/lib/csp.ts`, no report endpoint); enforced `frame-ancestors` header unchanged. On a local production build, public pages `/`, `/login`, `/privacy`, `/terms`, `/register`, `/forgot-password` showed no violations; `/contact` and `/early-access` reported one `script-src` violation each (blocked URI `eval`, probably zod's runtime compile in the form contract; not traced). Dashboard pages need a session and were not checked. Owner follow-ups: enforce later, and add a nonce so `script-src` can drop `'unsafe-inline'`.
 Size: S. `apps/web/next.config.ts` sends `Content-Security-Policy: frame-ancestors 'none'` and no other CSP (break report finding 18 in `docs/17_break_report.md`).
 Done when: a `Content-Security-Policy-Report-Only` header with a full policy is added for the web app, the existing enforced `frame-ancestors` header is unchanged, and the PR lists what the policy would have blocked on a local production build. No enforcement in this item.
 
