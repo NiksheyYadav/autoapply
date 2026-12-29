@@ -19,6 +19,12 @@ Entry format:
 - Reviews: Codex P2 on the first head (contacts query validation was unreachable without a database) fixed in the same PR with a stubbed authorization lookup (+7 tests). Copilot's only review says it could not review because of insufficient quota; per the run rules that requirement counts as met once Codex has completed on the current head with no unresolved P0/P1.
 - Needs owner: review
 
+## 2026-12-29 UTC — A21
+- Baseline: typecheck clean, lint clean, tests 2552 passed / 535 skipped (main `8a40362`)
+- Did: report-only Content-Security-Policy for `apps/web` (`src/lib/csp.ts`, header added to the page rule in `next.config.ts`), no new dependencies, no `packages/types` change, enforced `frame-ancestors` header unchanged, no report endpoint. Tests in `apps/web/test/csp.test.ts`. Local production build, public pages only (Playwright, chromium): no violations on `/`, `/login`, `/privacy`, `/terms`, `/register`, `/forgot-password`; one `script-src` violation (blocked URI `eval`) each on `/contact` and `/early-access`. Dashboard not checked (needs a session).
+- Result: PR #56 (https://github.com/NiksheyYadav/autoapply/pull/56)
+- Needs owner: review, and decide on enforcing CSP later
+
 ## 2026-12-28 UTC — A10 (slice 5)
 - Baseline: typecheck clean, lint clean, tests 2533 passed / 535 skipped (main `ee400d6`)
 - Did: dashboard overhaul slice 5 in `apps/web` only, no new dependencies, no `packages/types` change. Settings page: h1 matches the other pages, each card is a labelled section with an h2, button labels and the delete-disabled rule come from pure helpers (all copy and behaviour unchanged). Dashboard error state shows "Reference: <digest>" when present and focuses the alert. Loading state is generic instead of mirroring the home page. Jobs empty state links to the resume page. New pure helpers with tests. After: typecheck clean, lint clean, tests 2552 passed / 535 skipped, web typecheck clean, web build passes with the CI env values. Reviewer agent re-ran all checks: PASS. Not verified: layout, focus on the alert and heading order in a browser (no browser, no DOM tests, no screenshots).
