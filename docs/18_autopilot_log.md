@@ -12,6 +12,12 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-29 UTC — A6 (referrals)
+- Baseline: typecheck clean, lint clean, tests 2552 passed / 535 skipped (main `8a40362`)
+- Did: schema-validation tests for `services/referrals` in `services/referrals/test/validation.test.ts` (174 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database. Covers 401 handling on the three user routes, the platform-admin check before body parsing on POST /v1/contacts, body field rules, the company contacts route (query parsed after the database lookup), GET /v1/referrals, /health, /metrics, 404s, the rate limiter scope, and the query validation and check order of both drain routes. Quirks are listed in the file header comment. After: typecheck clean, lint clean, tests 2726 passed / 535 skipped, `node scripts/bundle-backend.mjs` leaves `api/` unchanged.
+- Result: PR link added on open
+- Needs owner: review
+
 ## 2026-12-28 UTC — A10 (slice 5)
 - Baseline: typecheck clean, lint clean, tests 2533 passed / 535 skipped (main `ee400d6`)
 - Did: dashboard overhaul slice 5 in `apps/web` only, no new dependencies, no `packages/types` change. Settings page: h1 matches the other pages, each card is a labelled section with an h2, button labels and the delete-disabled rule come from pure helpers (all copy and behaviour unchanged). Dashboard error state shows "Reference: <digest>" when present and focuses the alert. Loading state is generic instead of mirroring the home page. Jobs empty state links to the resume page. New pure helpers with tests. After: typecheck clean, lint clean, tests 2552 passed / 535 skipped, web typecheck clean, web build passes with the CI env values. Reviewer agent re-ran all checks: PASS. Not verified: layout, focus on the alert and heading order in a browser (no browser, no DOM tests, no screenshots).
