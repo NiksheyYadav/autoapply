@@ -78,6 +78,8 @@ function JobsContent() {
 
   function clearFilters() {
     apply(NO_FILTERS);
+    // The Clear button disappears once no filter is active, so keep keyboard focus on the form.
+    document.getElementById('job-filter-location')?.focus();
   }
 
   const active = hasActiveFilters(filters);
