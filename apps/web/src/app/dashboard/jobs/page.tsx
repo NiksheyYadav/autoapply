@@ -48,7 +48,10 @@ function JobsContent() {
 
   const resumes = useResource(() => listResumes(accessToken!), [accessToken]);
   const resumeSettled = !resumes.loading;
-  const profileLocation = defaultLocationFromProfile(resumes.data?.items[0]?.parsed_profile);
+  // Recommendations are scored against the newest *parsed* resume, so the default
+  // location comes from that one, not from a newer pending or failed upload.
+  const parsedResume = resumes.data?.items.find((resume) => resume.status === 'parsed');
+  const profileLocation = defaultLocationFromProfile(parsedResume?.parsed_profile);
 
   const searchKey = searchParams.toString();
   const fromUrl = React.useMemo(() => parseJobFilters(new URLSearchParams(searchKey)), [searchKey]);
@@ -56,8 +59,11 @@ function JobsContent() {
   const defaultApplied = fromUrl === null && profileLocation !== '';
 
   const [draftLocation, setDraftLocation] = React.useState(filters.location);
+  // True once the user has typed in the box. The resume default arriving late
+  // must not overwrite what they typed; applying or clearing resets it.
+  const draftDirty = React.useRef(false);
   React.useEffect(() => {
-    setDraftLocation(filters.location);
+    if (!draftDirty.current) setDraftLocation(filters.location);
   }, [filters.location]);
 
   // The jobs call waits for the resume call to settle (success or error) so the
@@ -72,6 +78,8 @@ function JobsContent() {
   );
 
   function apply(next: JobFilters) {
+    draftDirty.current = false;
+    setDraftLocation(next.location);
     const search = filtersToSearch(next);
     router.replace(`${pathname}${search ? `?${search}` : ''}`, { scroll: false });
   }
@@ -114,7 +122,10 @@ function JobsContent() {
             maxLength={MAX_LOCATION_LENGTH}
             autoComplete="off"
             placeholder="Any location"
-            onChange={(event) => setDraftLocation(event.target.value)}
+            onChange={(event) => {
+              draftDirty.current = true;
+              setDraftLocation(event.target.value);
+            }}
             className={CONTROL_CLASS}
           />
         </div>
