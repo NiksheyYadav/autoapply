@@ -16,7 +16,7 @@ Entry format:
 - Baseline: typecheck clean, lint clean, tests 2743 passed / 535 skipped (main `e77da22`)
 - Did: schema-validation tests for `services/outreach` in `services/outreach/test/validation.test.ts` (162 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database, `OUTREACH_DELIVERY_ENABLED` unset. Covers 401 handling on all six routes, POST /v1/messages (Idempotency-Key rules, body fields, the at-least-one-id rule, malformed bodies), the list query and junk cursors, get by id, mark-sent body rules, /health, /metrics and 404s.
 - Quirks (also in the file header): schedule and send are unreachable for validation while delivery is disabled, since the guard answers 503 `delivery_disabled` for any valid token even with a bad id or body (recorded as a gap in the backlog); `bearer <token>` in lowercase is 401; mark-sent accepts a JSON `null` body; an Idempotency-Key of the wrong length is `VALIDATION_ERROR` with path `""`; a junk cursor is 400 before the database; text/plain is parsed as a string (400) while application/xml is 415.
-- Result: PR (link added on open)
+- Result: PR #59 (https://github.com/NiksheyYadav/autoapply/pull/59)
 - Needs owner: review. Also: PRs #55 and #57 were merged this run under the merge policy (Copilot out of quota; Codex completed with no findings on the current head; the run prompt allows treating Copilot quota as met, docs/16 itself has no such exception).
 
 ## 2026-12-29 UTC — A6 (referrals)
