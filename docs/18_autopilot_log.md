@@ -12,6 +12,12 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-30 20:10 UTC — A14 + A15
+- Baseline: typecheck clean, lint clean, tests 2743 passed / 535 skipped (main `e77da22`)
+- Did: jobs page location and work-mode filters in `apps/web` only (no `packages/`, `services/`, `api/`, lockfile or dependency change). Filters live in the URL, location defaults from the newest resume's parsed profile, and they map to the existing `location` and `remote_type` query parameters. Filter-aware empty state, count status line, pure model with 20 new tests. No title search (no `q` on the recommendations query). After: typecheck clean, lint clean, tests 2763 passed / 535 skipped, web typecheck clean, web build passes with the CI env values.
+- Result: PR (link added on open)
+- Needs owner: review; page behaviour is unverified in a browser (no DOM test library, no browser run)
+
 ## 2026-12-29 UTC — A6 (referrals)
 - Baseline: typecheck clean, lint clean, tests 2552 passed / 535 skipped (main `8a40362`)
 - Did: schema-validation tests for `services/referrals` in `services/referrals/test/validation.test.ts` (181 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database. Covers 401 handling on the three user routes, the platform-admin check before body parsing on POST /v1/contacts, body field rules, the company contacts route (query parsed after the database lookup; its pagination validation is covered with a stubbed authorization lookup, after a Codex P2 review finding), GET /v1/referrals, /health, /metrics, 404s, the rate limiter scope, and the query validation and check order of both drain routes. Quirks are listed in the file header comment. After: typecheck clean, lint clean, tests 2733 passed / 535 skipped, `node scripts/bundle-backend.mjs` leaves `api/` unchanged.
