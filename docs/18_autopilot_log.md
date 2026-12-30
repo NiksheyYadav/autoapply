@@ -12,6 +12,13 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-30 19:40 UTC — A6 (outreach)
+- Baseline: typecheck clean, lint clean, tests 2743 passed / 535 skipped (main `e77da22`)
+- Did: schema-validation tests for `services/outreach` in `services/outreach/test/validation.test.ts` (162 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database, `OUTREACH_DELIVERY_ENABLED` unset. Covers 401 handling on all six routes, POST /v1/messages (Idempotency-Key rules, body fields, the at-least-one-id rule, malformed bodies), the list query and junk cursors, get by id, mark-sent body rules, /health, /metrics and 404s.
+- Quirks (also in the file header): schedule and send are unreachable for validation while delivery is disabled, since the guard answers 503 `delivery_disabled` for any valid token even with a bad id or body (recorded as a gap in the backlog); `bearer <token>` in lowercase is 401; mark-sent accepts a JSON `null` body; an Idempotency-Key of the wrong length is `VALIDATION_ERROR` with path `""`; a junk cursor is 400 before the database; text/plain is parsed as a string (400) while application/xml is 415.
+- Result: PR (link added on open)
+- Needs owner: review. Also: PRs #55 and #57 were merged this run under the merge policy (Copilot out of quota; Codex completed with no findings on the current head; the run prompt allows treating Copilot quota as met, docs/16 itself has no such exception).
+
 ## 2026-12-29 UTC — A6 (referrals)
 - Baseline: typecheck clean, lint clean, tests 2552 passed / 535 skipped (main `8a40362`)
 - Did: schema-validation tests for `services/referrals` in `services/referrals/test/validation.test.ts` (181 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database. Covers 401 handling on the three user routes, the platform-admin check before body parsing on POST /v1/contacts, body field rules, the company contacts route (query parsed after the database lookup; its pagination validation is covered with a stubbed authorization lookup, after a Codex P2 review finding), GET /v1/referrals, /health, /metrics, 404s, the rate limiter scope, and the query validation and check order of both drain routes. Quirks are listed in the file header comment. After: typecheck clean, lint clean, tests 2733 passed / 535 skipped, `node scripts/bundle-backend.mjs` leaves `api/` unchanged.
