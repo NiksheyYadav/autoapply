@@ -12,6 +12,13 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-29 UTC — A6 (referrals)
+- Baseline: typecheck clean, lint clean, tests 2552 passed / 535 skipped (main `8a40362`)
+- Did: schema-validation tests for `services/referrals` in `services/referrals/test/validation.test.ts` (181 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database. Covers 401 handling on the three user routes, the platform-admin check before body parsing on POST /v1/contacts, body field rules, the company contacts route (query parsed after the database lookup; its pagination validation is covered with a stubbed authorization lookup, after a Codex P2 review finding), GET /v1/referrals, /health, /metrics, 404s, the rate limiter scope, and the query validation and check order of both drain routes. Quirks are listed in the file header comment. After: typecheck clean, lint clean, tests 2733 passed / 535 skipped, `node scripts/bundle-backend.mjs` leaves `api/` unchanged.
+- Result: PR #55 (https://github.com/NiksheyYadav/autoapply/pull/55)
+- Reviews: Codex P2 on the first head (contacts query validation was unreachable without a database) fixed in the same PR with a stubbed authorization lookup (+7 tests). Copilot's only review says it could not review because of insufficient quota; per the run rules that requirement counts as met once Codex has completed on the current head with no unresolved P0/P1.
+- Needs owner: review
+
 ## 2026-12-29 UTC — A21
 - Baseline: typecheck clean, lint clean, tests 2552 passed / 535 skipped (main `8a40362`)
 - Did: report-only Content-Security-Policy for `apps/web` (`src/lib/csp.ts`, header added to the page rule in `next.config.ts`), no new dependencies, no `packages/types` change, enforced `frame-ancestors` header unchanged, no report endpoint. Tests in `apps/web/test/csp.test.ts`. Local production build, public pages only (Playwright, chromium): no violations on `/`, `/login`, `/privacy`, `/terms`, `/register`, `/forgot-password`; one `script-src` violation (blocked URI `eval`) each on `/contact` and `/early-access`. Dashboard not checked (needs a session).

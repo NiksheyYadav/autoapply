@@ -57,7 +57,7 @@ Done when: the PR lists each connector, whether it has a mocked OAuth test, and 
 Status: `todo`
 `docs/13`: every public API gets schema validation tests.
 Order: matching, applications, referrals, outreach, learning, analytics, jobs, profile. Each run takes the next service that has no validation tests for its public routes and marks it here.
-Done so far: matching (route-validation.test.ts; the service has no user-facing routes yet, only /health, /metrics and the two drain routes). applications (route-validation `validation.test.ts`, PR #44, 101 tests). Next: referrals.
+Done so far: matching (route-validation.test.ts; the service has no user-facing routes yet, only /health, /metrics and the two drain routes). applications (route-validation `validation.test.ts`, PR #44, 101 tests). referrals (`services/referrals/test/validation.test.ts`, 181 tests; covers the three user routes (including the contacts query validation, via a stubbed authorization lookup), probes, 404s and the drain query validation and check order). Next: outreach.
 
 ### A7 — Options paper: where does event draining run?
 
