@@ -16,6 +16,7 @@ Entry format:
 - Baseline: typecheck clean, lint clean, tests 2552 passed / 535 skipped (main `8a40362`)
 - Did: report-only Content-Security-Policy for `apps/web` (`src/lib/csp.ts`, header added to the page rule in `next.config.ts`), no new dependencies, no `packages/types` change, enforced `frame-ancestors` header unchanged, no report endpoint. Tests in `apps/web/test/csp.test.ts`. Local production build, public pages only (Playwright, chromium): no violations on `/`, `/login`, `/privacy`, `/terms`, `/register`, `/forgot-password`; one `script-src` violation (blocked URI `eval`) each on `/contact` and `/early-access`. Dashboard not checked (needs a session).
 - Result: PR #56 (https://github.com/NiksheyYadav/autoapply/pull/56)
+- Merged: PR #56 (merge commit `cd70b09`). CI green on the head and Codex completed with no findings. Copilot could not review because of insufficient quota. docs/16 has no quota exception: it was the scheduled run prompt (Step 4) that allowed treating this as met. Owner decision: add that exception to docs/16 or require Copilot reviews in all cases. Browser check found `/contact` and `/early-access` each log one report-only `script-src` violation for `eval` (cause not traced); review those before enforcing.
 - Needs owner: review, and decide on enforcing CSP later
 
 ## 2026-12-28 UTC — A10 (slice 5)
