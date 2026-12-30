@@ -15,7 +15,7 @@ Entry format:
 ## 2026-12-30 20:10 UTC — A14 + A15
 - Baseline: typecheck clean, lint clean, tests 2743 passed / 535 skipped (main `e77da22`)
 - Did: jobs page location and work-mode filters in `apps/web` only (no `packages/`, `services/`, `api/`, lockfile or dependency change). Filters live in the URL, location defaults from the newest resume's parsed profile, and they map to the existing `location` and `remote_type` query parameters. Filter-aware empty state, count status line, pure model with 20 new tests. No title search (no `q` on the recommendations query). After: typecheck clean, lint clean, tests 2763 passed / 535 skipped, web typecheck clean, web build passes with the CI env values.
-- Result: PR (link added on open)
+- Result: PR #60 (https://github.com/NiksheyYadav/autoapply/pull/60)
 - Needs owner: review; page behaviour is unverified in a browser (no DOM test library, no browser run)
 
 ## 2026-12-29 UTC — A6 (referrals)
