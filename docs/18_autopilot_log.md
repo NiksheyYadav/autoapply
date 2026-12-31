@@ -12,6 +12,12 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-31 19:55 UTC — A6 (learning)
+- Baseline: typecheck clean, lint clean, tests 2905 passed / 535 skipped (main `3c5c2af`)
+- Did: schema-validation tests for `services/learning` in `services/learning/test/validation.test.ts` (130 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database. Covers 401 handling on GET /v1/learning/metrics, the 401 / 403 / 503 check order (non-admin never touches the database, empty allowlist makes everyone 403), ignored query and body, /health, /metrics, 404s, the rate limiter scope, and the query validation and check order of both drain routes. One 200 `{models: []}` test uses a stubbed query builder. Quirks are listed in the file header comment (lowercase `bearer` is 401, empty drain values coerce to 0).
+- Result: PR (link added on open)
+- Needs owner: review
+
 ## 2026-12-30 19:40 UTC — A6 (outreach)
 - Baseline: typecheck clean, lint clean, tests 2743 passed / 535 skipped (main `e77da22`)
 - Did: schema-validation tests for `services/outreach` in `services/outreach/test/validation.test.ts` (162 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database, `OUTREACH_DELIVERY_ENABLED` unset. Covers 401 handling on all six routes, POST /v1/messages (Idempotency-Key rules, body fields, the at-least-one-id rule, malformed bodies), the list query and junk cursors, get by id, mark-sent body rules, /health, /metrics and 404s.
