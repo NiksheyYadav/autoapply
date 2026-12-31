@@ -13,8 +13,8 @@ Entry format:
 ```
 
 ## 2026-12-31 UTC — merges
-- Merged PR #58 (log), PR #61 (A6 learning, 130 tests) and PR #60 (A14 + A15 job filters), each with CI green on the current head and Codex completed. Copilot was out of quota on all three; the run prompt allows treating that as met, docs/16 itself has no such exception (owner decision still open).
-- PR #60 kept one open Codex P2 (default location uses resume list order, matching service uses `parsedAt`): fixing it exactly needs `parsed_at` in the resume list response, a `packages/types` change. Needs owner: decide whether to add it.
+- Merged PR #58 (log) and PR #61 (A6 learning, 130 tests), each with CI green on the current head and Codex completed with no findings. Copilot was out of quota on both; the run prompt allows treating that as met, docs/16 itself has no such exception (owner decision still open).
+- PR #60 (A14 + A15 job filters) was not merged: after #61 merged it had a log-file conflict again. The next run merges main into it, asks Codex to review the new head, and merges if clean. It keeps one open Codex P2 (default location uses resume list order, the matching service uses `parsedAt`): fixing it exactly needs `parsed_at` in the resume list response, a `packages/types` change. Needs owner: decide whether to add it.
 
 ## 2026-12-31 19:55 UTC — A6 (learning)
 - Baseline: typecheck clean, lint clean, tests 2905 passed / 535 skipped (main `3c5c2af`)
