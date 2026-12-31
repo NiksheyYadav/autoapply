@@ -12,6 +12,10 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-31 UTC — merges
+- Merged PR #58 (log) and PR #61 (A6 learning, 130 tests), each with CI green on the current head and Codex completed with no findings. Copilot was out of quota on both; the run prompt allows treating that as met, docs/16 itself has no such exception (owner decision still open).
+- PR #60 (A14 + A15 job filters) was not merged: after #61 merged it had a log-file conflict again. The next run merges main into it, asks Codex to review the new head, and merges if clean. It keeps one open Codex P2 (default location uses resume list order, the matching service uses `parsedAt`): fixing it exactly needs `parsed_at` in the resume list response, a `packages/types` change. Needs owner: decide whether to add it.
+
 ## 2026-12-30 20:10 UTC — A14 + A15
 - Baseline: typecheck clean, lint clean, tests 2743 passed / 535 skipped (main `e77da22`)
 - Did: jobs page location and work-mode filters in `apps/web` only (no `packages/`, `services/`, `api/`, lockfile or dependency change). Filters live in the URL, location defaults from the newest resume's parsed profile, and they map to the existing `location` and `remote_type` query parameters. Filter-aware empty state, count status line, pure model with 20 new tests. No title search (no `q` on the recommendations query). After: typecheck clean, lint clean, tests 2763 passed / 535 skipped, web typecheck clean, web build passes with the CI env values.
@@ -21,7 +25,7 @@ Entry format:
 ## 2026-12-31 19:55 UTC — A6 (learning)
 - Baseline: typecheck clean, lint clean, tests 2905 passed / 535 skipped (main `3c5c2af`)
 - Did: schema-validation tests for `services/learning` in `services/learning/test/validation.test.ts` (130 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database. Covers 401 handling on GET /v1/learning/metrics, the 401 / 403 / 503 check order (non-admin never touches the database, empty allowlist makes everyone 403), ignored query and body, /health, /metrics, 404s, the rate limiter scope, and the query validation and check order of both drain routes. One 200 `{models: []}` test uses a stubbed query builder. Quirks are listed in the file header comment (lowercase `bearer` is 401, empty drain values coerce to 0).
-- Result: PR (link added on open)
+- Result: PR #61 (https://github.com/NiksheyYadav/autoapply/pull/61), merged
 - Needs owner: review
 
 ## 2026-12-30 19:40 UTC — A6 (outreach)
