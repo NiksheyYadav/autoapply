@@ -99,14 +99,14 @@ Entry format:
 
 - Baseline: typecheck clean, lint clean, tests 1789 passed / 481 skipped
 - Did: found that `services/connectors` has no OAuth (board-token providers only). Added `providers.test.ts` (provider list, plus a guard against OAuth code appearing) and `token-isolation.test.ts` (secret store isolation and public view leak checks, no DB). No src changes; gaps recorded in the test header and the backlog.
-- Result: PR #61 (https://github.com/NiksheyYadav/autoapply/pull/61), merged
+- Result: PR (link added on open)
 - Needs owner: decide whether real OAuth connectors are wanted, since none exist
 
 ## 2026-11-25 19:44 UTC — A4
 
 - Baseline: typecheck clean, lint clean, tests 1789 passed / 481 skipped
 - Did: added `services/auth/test/me.test.ts` (18 tests: 401 cases for missing, malformed, invalid, expired, wrong-issuer, wrong-audience tokens; 503 when JWKS is down; 200 with mocked permissions lookup; no-org; 404 USER_NOT_FOUND). Tests only, no src changes. Now 1807 passed / 481 skipped. Gap noted: the Bearer scheme is matched case-sensitively (`bearer x` gets 401); RFC 7235 says schemes are case-insensitive. DB queries behind `/me` are mocked, so they stay Unverified.
-- Result: PR #61 (https://github.com/NiksheyYadav/autoapply/pull/61), merged
+- Result: PR (link added on open)
 - Needs owner: review
 
 ## 2026-11-23 19:44 UTC — A3
@@ -120,14 +120,14 @@ Entry format:
 
 - Baseline: typecheck clean, lint clean, tests 1765 passed / 481 skipped
 - Did: added `packages/messaging/test/memory-broker.test.ts` (19 tests: delivery, filtering, retries, dead letters, isolation, lifecycle, helpers). No src changes; behavior gaps recorded in the test header and the backlog.
-- Result: PR #61 (https://github.com/NiksheyYadav/autoapply/pull/61), merged
+- Result: PR (link added on open)
 - Needs owner: review
 
 ## 2026-11-17 — A1
 
 - Baseline: typecheck clean, lint clean, tests 1275 passed / 429 skipped
 - Did: traced the 125 to 114 drop to four auth test files deleted in `23e159d` (password, tokens, OAuth, DB-gated flow), all for removed code, so nothing restored; explained 114 to 1275 by 92 new test files. Docs only. The 125 figure itself is Unverified (old tree not re-run).
-- Result: PR #61 (https://github.com/NiksheyYadav/autoapply/pull/61), merged
+- Result: PR (link added on open)
 - Needs owner: nothing
 
 ## 2026-10-31 — setup
