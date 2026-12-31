@@ -12,6 +12,10 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2026-12-31 UTC — merges
+- Merged PR #58 (log), PR #61 (A6 learning, 130 tests) and PR #60 (A14 + A15 job filters), each with CI green on the current head and Codex completed. Copilot was out of quota on all three; the run prompt allows treating that as met, docs/16 itself has no such exception (owner decision still open).
+- PR #60 kept one open Codex P2 (default location uses resume list order, matching service uses `parsedAt`): fixing it exactly needs `parsed_at` in the resume list response, a `packages/types` change. Needs owner: decide whether to add it.
+
 ## 2026-12-31 19:55 UTC — A6 (learning)
 - Baseline: typecheck clean, lint clean, tests 2905 passed / 535 skipped (main `3c5c2af`)
 - Did: schema-validation tests for `services/learning` in `services/learning/test/validation.test.ts` (130 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database. Covers 401 handling on GET /v1/learning/metrics, the 401 / 403 / 503 check order (non-admin never touches the database, empty allowlist makes everyone 403), ignored query and body, /health, /metrics, 404s, the rate limiter scope, and the query validation and check order of both drain routes. One 200 `{models: []}` test uses a stubbed query builder. Quirks are listed in the file header comment (lowercase `bearer` is 401, empty drain values coerce to 0).
