@@ -47,7 +47,6 @@ function JobsContent() {
   const searchParams = useSearchParams();
 
   const resumes = useResource(() => listResumes(accessToken!), [accessToken]);
-  const resumeSettled = !resumes.loading;
   // Recommendations are scored against the newest *parsed* resume, so the default
   // location comes from that one, not from a newer pending or failed upload.
   const parsedResume = resumes.data?.items.find((resume) => resume.status === 'parsed');
@@ -57,6 +56,9 @@ function JobsContent() {
   const fromUrl = React.useMemo(() => parseJobFilters(new URLSearchParams(searchKey)), [searchKey]);
   const filters = resolveFilters(fromUrl, profileLocation);
   const defaultApplied = fromUrl === null && profileLocation !== '';
+  // Explicit URL filters are already known, so only wait for the resume call
+  // when the profile default is still needed.
+  const resumeSettled = fromUrl !== null || !resumes.loading;
 
   const [draftLocation, setDraftLocation] = React.useState(filters.location);
   // True once the user has typed in the box. The resume default arriving late
@@ -66,8 +68,8 @@ function JobsContent() {
     if (!draftDirty.current) setDraftLocation(filters.location);
   }, [filters.location]);
 
-  // The jobs call waits for the resume call to settle (success or error) so the
-  // first request already carries the default location. Until then the promise
+  // With no URL filters, the jobs call waits for the resume call to settle (success
+  // or error) so the first request already carries the default location. Until then the promise
   // stays pending and the skeleton shows.
   const jobs = useResource(
     () =>
