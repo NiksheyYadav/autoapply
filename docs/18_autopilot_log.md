@@ -12,6 +12,12 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2027-01-02 UTC — A6 (analytics)
+- Baseline: typecheck clean, lint clean, tests 3055 passed / 535 skipped (main `cf53389`)
+- Did: schema-validation tests for `services/analytics` in `services/analytics/test/validation.test.ts` (160 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database. Covers 401 handling on GET /v1/analytics/summary, the 401 / 403 / 400 / 503 check order (role and organization come from the token claims, so a non-admin with a bad query is 403 and the database is never touched), the `days` query, ignored body, /health, /metrics, 404s, the rate limiter scope, and the query validation and check order of both drain routes. 200 tests use a stubbed query builder. Quirks are in the file header comment (lowercase `bearer` is 401, empty `days` coerces to 0 and is rejected).
+- Result: PR (link added on open)
+- Needs owner: review
+
 ## 2026-12-31 UTC — merges
 - Merged PR #58 (log) and PR #61 (A6 learning, 130 tests), each with CI green on the current head and Codex completed with no findings. Copilot was out of quota on both; the run prompt allows treating that as met, docs/16 itself has no such exception (owner decision still open).
 - PR #60 (A14 + A15 job filters) was not merged: after #61 merged it had a log-file conflict again. The next run merges main into it, asks Codex to review the new head, and merges if clean. It keeps one open Codex P2 (default location uses resume list order, the matching service uses `parsedAt`): fixing it exactly needs `parsed_at` in the resume list response, a `packages/types` change. Needs owner: decide whether to add it.
