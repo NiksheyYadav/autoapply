@@ -12,6 +12,12 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2027-01-02 UTC — A13 (A10 slice 6)
+- Baseline: typecheck clean, lint clean, tests 3055 passed / 535 skipped (main `cf53389`)
+- Did: applications page in `apps/web` only (no `packages/`, `services/`, `api/`, lockfile or dependency change). New Pipeline / List toggle (Pipeline default), groups by lifecycle status with newest activity first, and a chip on each row derived from status and `last_event_at` (draft: "Finish and record it"; active: "Updated N days ago" or "No update for N days" from 7 days; terminal and unknown: none). The pure model is in `pipeline-model.ts` with tests. The 7-day threshold is a UI choice. Due dates and notes stay B9.
+- Result: (link added on open)
+- Needs owner: review; page behaviour is unverified in a browser (no DOM test library, no browser run)
+
 ## 2026-12-31 UTC — merges
 - Merged PR #58 (log) and PR #61 (A6 learning, 130 tests), each with CI green on the current head and Codex completed with no findings. Copilot was out of quota on both; the run prompt allows treating that as met, docs/16 itself has no such exception (owner decision still open).
 - PR #60 (A14 + A15 job filters) was not merged: after #61 merged it had a log-file conflict again. The next run merges main into it, asks Codex to review the new head, and merges if clean. It keeps one open Codex P2 (default location uses resume list order, the matching service uses `parsedAt`): fixing it exactly needs `parsed_at` in the resume list response, a `packages/types` change. Needs owner: decide whether to add it.
