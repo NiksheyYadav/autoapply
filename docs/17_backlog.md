@@ -91,13 +91,15 @@ Done when: the tracker shows a pipeline grouped by lifecycle status and a next-a
 
 ### A14 — Profile preferences as filters (no-migration slice)
 
-Status: `todo`
+Status: `done` (delivered together with A15, branch `autopilot/a14-a15-job-filters`)
+Notes: the jobs page lets the user pick location and work mode, sends them as the existing `location` and `remote_type` parameters on the recommendations call, and defaults the location from the newest resume's parsed profile (`contact.location`). The choice lives in the page URL only (`?location=...&mode=...`), not in storage or the database. The location filter is a substring match on the stored job location, so a profile location such as "Berlin, DE" may match nothing; the page shows a short hint when the default was applied and a "Clear filters" action. Target roles and server-side persistence remain B9. Page behaviour is Unverified: there is no DOM test library and no browser run; the query building and URL parsing are unit-tested.
 Size: S. There is no stored preferences field for a user (`packages/db/src/schema/identity.ts` has none on `users`). The jobs and recommendations APIs already take `location` and `remote_type` filters (`packages/types/src/api.ts`, `services/jobs/src/repo/jobs.ts`), and the parsed profile carries a `location` (`packages/types/src/profile.ts`).
 Done when: the web lets the user pick target location and work mode, applies them as the existing `location` and `remote_type` query parameters on the recommendations call, and defaults location from the parsed profile when present; the choice lives in the URL or browser storage, not the database. Target roles and server-side persistence are B9.
 
 ### A15 — Job filters (no-migration slice)
 
-Status: `todo`
+Status: `done` (delivered together with A14, branch `autopilot/a14-a15-job-filters`)
+Notes: location and work-mode controls (labelled form, Apply, Clear filters), loading, error and filter-aware empty states, and an always-present polite status line for the result count. Pure model and tests in `apps/web/src/components/jobs/job-filters-model.ts` and `apps/web/test/job-filters-model.test.ts`. Title or keyword search is left out: the recommendations query has no `q` parameter, so it needs a `packages/types` change. Saved searches and server persistence remain B9. Page behaviour is Unverified (no DOM test library, no browser run).
 Size: M. `apps/web/src/app/dashboard/jobs/page.tsx` lists jobs without filter controls, although `services/jobs/src/repo/jobs.ts` already filters by location and remote type. There is no text search (no full-text or trigram index anywhere in `packages/db`), and no saved-search table.
 Done when: the jobs page has location and work-mode filter controls wired to the existing query parameters, with empty and loading states and tests for the query building. A title or keyword search needs a service change (an `ilike` on title is the smallest step, Tier A if it needs no migration) and is listed in the PR if included. Saved searches need a table and are B9.
 

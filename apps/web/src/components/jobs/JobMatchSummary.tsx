@@ -24,7 +24,7 @@ export function JobMatchSummary({ jobId }: { jobId: string }) {
   const { user, accessToken } = useSession();
   const reasonsId = React.useId();
   const recommendations = useResource(
-    () => getRecommendations(user!.user_id, accessToken!, RECOMMENDATION_SCAN_LIMIT),
+    () => getRecommendations(user!.user_id, accessToken!, undefined, RECOMMENDATION_SCAN_LIMIT),
     [accessToken, user?.user_id],
   );
 
