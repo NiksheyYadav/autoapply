@@ -12,10 +12,16 @@ Entry format:
 - Needs owner: <decision or review, or "nothing">
 ```
 
+## 2027-01-02 UTC — A6 (analytics)
+- Baseline: typecheck clean, lint clean, tests 3055 passed / 535 skipped (main `cf53389`)
+- Did: schema-validation tests for `services/analytics` in `services/analytics/test/validation.test.ts` (160 tests), tests and docs only: no `src` change, no `packages/types` change, no new dependencies, no database. Covers 401 handling on GET /v1/analytics/summary, the 401 / 403 / 400 / 503 check order (role and organization come from the token claims, so a non-admin with a bad query is 403 and the database is never touched), the `days` query, ignored body, /health, /metrics, 404s, the rate limiter scope, and the query validation and check order of both drain routes. 200 tests use a stubbed query builder. Quirks are in the file header comment (lowercase `bearer` is 401, empty `days` coerces to 0 and is rejected).
+- Result: PR #64 (https://github.com/NiksheyYadav/autoapply/pull/64)
+- Needs owner: review
+
 ## 2027-01-02 UTC — A13 (A10 slice 6)
 - Baseline: typecheck clean, lint clean, tests 3055 passed / 535 skipped (main `cf53389`)
 - Did: applications page in `apps/web` only (no `packages/`, `services/`, `api/`, lockfile or dependency change). New Pipeline / List toggle (Pipeline default), groups by lifecycle status with newest activity first, and a chip on each row derived from status and `last_event_at` (draft: "Finish and record it"; active: "Updated N days ago" or "No update for N days" from 7 days; terminal and unknown: none). The pure model is in `pipeline-model.ts` with tests. The 7-day threshold is a UI choice. Due dates and notes stay B9.
-- Result: PR #63 (https://github.com/NiksheyYadav/autoapply/pull/63)
+- Result: PR #63 (https://github.com/NiksheyYadav/autoapply/pull/63), merged 2027-01-03 (merge commit d7ae38f). CI green on head `36d9e16`; Codex completed with no findings; Copilot was out of quota (quota rule applied, as in earlier runs).
 - Needs owner: review; page behaviour is unverified in a browser (no DOM test library, no browser run)
 
 ## 2026-12-31 UTC — merges
